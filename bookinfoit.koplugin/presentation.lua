@@ -1,0 +1,60 @@
+-- SPDX-License-Identifier: GPL-3.0-only
+local M={}
+function M.decimal(v) return string.format('%.1f',v):gsub('%.',',') end
+function M.stars(v,icons)
+    local f=icons and '\239\128\133' or '★'; local h=icons and '\239\132\163' or '⯪'; local e=icons and '\239\128\134' or '☆'
+    local n=math.max(0,math.min(10,math.floor((tonumber(v) or 0)*2+0.5)))
+    return string.rep(f,math.floor(n/2))..string.rep(h,n%2)..string.rep(e,5-math.ceil(n/2))
+end
+function M.safeStars(v) local n=math.max(0,math.min(5,math.floor((tonumber(v) or 0)+0.5)));return string.rep("★",n)..string.rep("☆",5-n) end
+function M.escape(s) return (tostring(s or ''):gsub('&','&amp;'):gsub('<','&lt;'):gsub('>','&gt;'):gsub('"','&quot;')) end
+local function data_png(bb)
+    local p=os.tmpname(); local ok,out=pcall(function()
+        assert(bb:writePNG(p)); local f=assert(io.open(p,'rb'));local raw=f:read(1048577); f:close();assert(#raw<=1048576);return 'data:image/png;base64,'..require('mime').b64(raw)
+    end);os.remove(p);if ok then return out end
+end
+function M.cover(file)
+    local ok,uri,w,h=pcall(function()
+        local b=require('bookinfomanager'):getBookInfo(file,true)
+        if not b or not b.cover_bb or b.ignore_cover then return end
+        local bb=b.cover_bb;local w,h=bb:getWidth(),bb:getHeight();local ratio=math.min(1,180/w,250/h)
+        local thumb=bb
+        if ratio<1 then thumb=require('ui/renderimage'):scaleBlitBuffer(bb,math.max(1,math.floor(w*ratio)),math.max(1,math.floor(h*ratio)),false) end
+        local uri=data_png(thumb); if thumb~=bb then thumb:free() end;bb:free()
+        return uri,math.max(1,math.floor(w*ratio)),math.max(1,math.floor(h*ratio))
+    end)
+    if ok then return uri,w,h end
+end
+-- Exact fractional fill, independent of availability of a half-star font.
+function M.star_buffer(rating)
+    local ok,result=pcall(function()
+        local B=require('ffi/blitbuffer');local bb=B.new(155,30,B.TYPE_BB8); bb:fill(B.COLOR_WHITE)
+        local points={};for i=0,9 do local a=-math.pi/2+i*math.pi/5;local r=i%2==0 and 13 or 5.7;points[#points+1]={15+r*math.cos(a),15+r*math.sin(a)} end
+        local function inside(x,y)
+            local yes=false; local j=#points
+            for i=1,#points do local a,b=points[i],points[j];if (a[2]>y)~=(b[2]>y) and x<(b[1]-a[1])*(y-a[2])/(b[2]-a[2])+a[1] then yes=not yes end;j=i end
+            return yes
+        end
+        for k=0,4 do local part=math.min(1,math.max(0,rating-k));for y=0,29 do for x=0,29 do if inside(x+.5,y+.5) and ((part>=1 or (part>0 and x<2+26*part)) or not inside(x-1,y) or not inside(x+1,y) or not inside(x,y-1) or not inside(x,y+1)) then bb:setPixel(k*31+x,y,B.COLOR_BLACK) end end end end
+        return bb
+    end);if ok then return result end
+end
+function M.star_image(rating)
+    local bb=M.star_buffer(rating);if not bb then return end
+    local uri=data_png(bb);bb:free();return uri
+end
+function M.html(r,cover,w,h,stars)
+    local esc=M.escape;local title=esc(r.display_title or r.title or 'Libro');local a=esc(r.author or '');local out={'<div style="font-family:sans-serif;line-height:1.15">'}
+    if cover then out[#out+1]='<img src="'..cover..'" width="'..math.min(w or 100,110)..'" height="'..math.floor((h or 150)*math.min(w or 100,110)/(w or 100))..'" style="float:left;margin-right:12px;" />' end
+    out[#out+1]='<h2 style="margin:0;font-size:1.3em">'..title..'</h2><p style="margin:0.15em 0"><i>'..(a~='' and a or 'Autore non verificato')..'</i></p>'
+    if r.author_source then out[#out+1]='<p><small>'..esc(r.author_source)..'</small></p>' end
+    if r.rating then
+        local s=stars and ('<img src="'..stars..'" width="130" height="25" />') or esc(M.stars(r.rating))
+        out[#out+1]='<p>'..s..' <b>'..M.decimal(r.rating)..'/5</b></p><p><small>'..esc(r.count or '')..' valutazioni · '..esc(r.rating_source)..'</small></p>'
+    else out[#out+1]='<p>Voto verificato non disponibile.</p>' end
+    out[#out+1]='<div style="clear:both"></div><h3>Trama</h3><p>'..esc(r.description or 'Trama verificabile non disponibile.')..'</p>'
+    if r.description then out[#out+1]='<p><small>Fonte: '..esc(r.description_source)..'</small></p>' end
+    if r.excerpt then out[#out+1]='<h3>Estratto editoriale (non trama verificata)</h3><p>'..esc(r.excerpt)..'</p>' end
+    out[#out+1]='</div>';return table.concat(out)
+end
+return M

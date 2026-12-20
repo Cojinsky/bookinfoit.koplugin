@@ -1,0 +1,13 @@
+*.zip
+*.sdr/
+settings/
+cache/
+backups/
+*.log
+.env
+.env.*
+*token*.json
+*token*.txt
+bookinfoit_cache.lua
+bookinfoit_options.lua
+bookinfoit_failures.lua
