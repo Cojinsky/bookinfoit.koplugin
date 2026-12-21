@@ -473,7 +473,8 @@ function BookInfoIT:diagnostics(r,file)
     if r.online_only then lines[#lines+1]="AniList: consultazione online; voto/autore non salvati automaticamente." end
     if type(r.get_stats)=="table" then
         local m=r.get_stats
-        lines[#lines+1]=string.format("Ricerca: %d richieste GET, %d riutilizzi temporanei; durata complessiva %d s (richieste POST non conteggiate).",tonumber(m.requests) or 0,tonumber(m.hits) or 0,tonumber(m.seconds) or 0)
+        local requests,hits=tonumber(m.requests) or 0,tonumber(m.hits) or 0
+        lines[#lines+1]=string.format("Ricerca: %d %s GET, %d %s; durata complessiva %d s (risoluzione: secondi interi; POST non conteggiate).",requests,requests==1 and "richiesta" or "richieste",hits,hits==1 and "riutilizzo temporaneo" or "riutilizzi temporanei",tonumber(m.seconds) or 0)
     end
     if r.at then lines[#lines+1]="Ricerca: "..os.date("%d/%m/%Y %H:%M",r.at) end
     if r.last_attempt_at then lines[#lines+1]="Ultimo tentativo: "..os.date("%d/%m/%Y %H:%M",r.last_attempt_at) end
@@ -531,7 +532,7 @@ function BookInfoIT:show(file,r,refresh)
         {{text="Fonti e diagnostica",callback=function() self:diagnostics(r,file) end},{text="Verifica Hardcover",callback=function() self:checkHardcover(file,r) end}},
         {{text="Chiudi",callback=close}}
     }
-    local title="Voto e trama (IT) · 1.4.1 Beta.1"
+    local title="Voto e trama (IT) · 1.4.1 Beta.2"
     local ok,view=pcall(NV.new,file,r,buttons,self.ui,V,title)
     dlg=ok and view or TextViewer:new{title=title,text=table.concat(lines,"\n"),buttons_table=buttons}
     if not ok then logger.warn("BookInfo IT native view:",view) end

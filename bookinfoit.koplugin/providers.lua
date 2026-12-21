@@ -339,6 +339,25 @@ end
 -- Edition data is kept separately from the searchable title in the query.
 function M.comicFilename(title)
     local t=trim((title or ""):gsub("_"," "):gsub("%s+"," "))
+    -- Recognize underscore-delimited archive names only with a complete,
+    -- known technical suffix. The archive date is not verified editorial data.
+    local front,n,episode,y,m,d,marker,credit=(title or ""):match(
+        "^(.-)_(%d+)_(.-)_[Ss][Bb][Ee]_(%d%d%d%d)_(%d%d)_(%d%d)_([^_]+)_?(.*)$")
+    if front and #trim(front)>1 and not front:match("%d")
+        and #trim(episode)>2 and tonumber(n)>0 and tonumber(n)<=9999
+        and not (tonumber(n)>=1900 and tonumber(n)<=2100)
+        and tonumber(y)>=1900 and tonumber(y)<=2100 and tonumber(m)>=1 and tonumber(m)<=12
+        and tonumber(d)>=1
+        and ({c2c=true,scan=true,digital=true,retail=true})[marker:lower()]
+        and (credit=="" or credit:match("^[Aa]%d+$")) then
+        local yr,mo=tonumber(y),tonumber(m)
+        local leap=yr%4==0 and (yr%100~=0 or yr%400==0)
+        local days=({31,leap and 29 or 28,31,30,31,30,31,31,30,31,30,31})[mo]
+        if tonumber(d)<=days then
+            return trim(front:gsub("_"," ")).." # "..tonumber(n).." | "..trim(episode:gsub("_"," ")).." (Sergio Bonelli Editore)",
+                "Identità fumetto: collana, numero, sottotitolo ed editore dal nome file; data tecnica esclusa, scheda da verificare."
+        end
+    end
     local stem,num,pub,year,month,tag=t:match("^(.-)%s+(%d+)%s+(.-)%s+(%d%d%d%d)%s+(%d%d)%s+(.+)$")
     local publishers={acme="Acme Comics",["acme comics"]="Acme Comics",bonelli="Sergio Bonelli Editore",["sergio bonelli editore"]="Sergio Bonelli Editore",["panini comics"]="Panini Comics",["bao publishing"]="BAO Publishing"}
     local ed=pub and publishers[comicPublisher(pub):lower()]

@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.4.1-beta.2 — Development (2026-12-21)
+- Fix recognition of explicitly structured underscore-separated comic archive names with SBE publisher, a valid technical date and known technical suffix; verify series, issue, subtitle and publisher against the catalogue. Do not treat archive dates or scan credits as editorial facts.
+- Correct singular/plural diagnostics and clarify whole-second duration resolution.
+- Preserve metadata, cache, source verification and stable release; 111 simulated test groups passed. Device regression testing pending.
+
 ## v1.4.1-beta.1 — Development (2026-12-21)
 - Revalidate verified issue and editorial URLs before searching indexes or search engines again; reuse verified Italian source pages.
 - Bounded memory-only GET reuse and five-minute ComicsBox discovery index cache; explicit refresh bypasses shared index reuse; issue pages are re-fetched on every search.

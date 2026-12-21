@@ -1,10 +1,10 @@
 # BookInfo IT for KOReader
 
-**Development build: v1.4.1-beta.1 — testing only. Stable release: v1.4.0.**
+**Development build: v1.4.1-beta.2 — testing only. Stable release: v1.4.0.**
 
 BookInfo IT is a KOReader plugin for retrieving book, manga and comic metadata, Italian synopses and public ratings. It works with local files and offers optional Bookshelf integration.
 
-> v1.4.0 promotes Beta.2 without functional changes. The develop branch contains experimental 1.4.1 changes and has not yet been tested on-device. Nine on-device test scenarios passed on a Kindle Oasis 10th generation with Bookshelf 6.9.0, covering Storefront branch updates, Wi-Fi consent and cancellation, read-only Hardcover verification, and book/manga/comic lookups. Other devices and all source combinations are not yet verified.
+> v1.4.0 promotes Beta.2 without functional changes. The develop branch contains experimental 1.4.1 changes. Beta.1 was exercised on the test Kindle, including ComicsBox and shared manga cache lookups; Beta.2 fixes an archive-name parsing failure identified during that testing and is awaiting device validation. Nine on-device test scenarios passed on a Kindle Oasis 10th generation with Bookshelf 6.9.0, covering Storefront branch updates, Wi-Fi consent and cancellation, read-only Hardcover verification, and book/manga/comic lookups. Other devices and all source combinations are not yet verified.
 
 ## English
 
@@ -32,6 +32,11 @@ BookInfo IT is a KOReader plugin for retrieving book, manga and comic metadata, 
 ### Storefront
 The `main` branch and release v1.4.0 are stable. The `develop` branch is for testers: select it in Storefront branch tracking, pull and restart KOReader. To return to stable, select release v1.4.0 in Versions and install it. Both branch updates and installation of the v1.4.0 release were verified on the test Kindle. No unofficial updater is bundled.
 
+### Changes in v1.4.1-beta.2
+- Recognize a strictly structured underscore-delimited comic archive name with an SBE publisher marker, a valid technical date and known scan/digital markers. Preserve issue and subtitle; verify against ComicsBox. The archive date is not used as an editorial date.
+- Correct diagnostic singular/plural forms and clarify whole-second timing resolution.
+- 111 simulated test groups passed; device validation pending.
+
 ### Changes in v1.4.1-beta.1
 - Verified cached issue URLs and previously verified editorial/Italian source URLs are checked directly when applicable, reducing discovery requests.
 - Bounded in-memory reuse of duplicate GET responses within a search, and ComicsBox series/index pages across searches for five minutes. Explicit refresh re-fetches indexes and issue details. This is separate from the existing result cache.
@@ -58,6 +63,10 @@ BookInfo IT cerca **voti pubblici, trama in italiano, titolo e autore verificati
 - Storefront: `main` e la release v1.4.0 rimangono stabili. Per provare la beta, seleziona il branch `develop`, esegui il pull e riavvia KOReader. Per tornare alla stabile scegli la release v1.4.0 in Versioni e installala. Aggiornamento da branch e installazione della release v1.4.0 sono stati verificati sul Kindle di prova.
 - Se il Wi-Fi è disattivato, la nuova ricerca e la verifica esplicita di Hardcover chiedono conferma prima della connessione. La consultazione della cache e dei metadati locali non richiede rete.
 
+### Novità della 1.4.1 Beta.2
+- Riconoscimento dei nomi archivio fumetto con underscore, numero, sottotitolo, sigla SBE, data tecnica valida e marcatori di scansione/digitali noti. La data editoriale proviene esclusivamente dalla scheda verificata.
+- Correzione del singolare/plurale nella diagnostica e indicazione della risoluzione in secondi interi.
+
 ### Novità della 1.4.1 Beta.1
 - Riapertura diretta delle schede ComicsBox e delle pagine italiane/editoriali precedentemente verificate, sempre con nuova verifica dell'identità.
 - Riutilizzo temporaneo in memoria delle richieste GET duplicate e degli indici ComicsBox (5 minuti); Aggiorna forza la verifica online degli indici e dell'albo.
@@ -71,7 +80,7 @@ AnimeClick (serie manga), ComicsBox (albo), QLibri e altri siti editoriali, Open
 Le richieste online inviano alle fonti i dati bibliografici necessari, non i libri né i dati di lettura personali. Cache e opzioni rimangono in locale. Non caricare mai impostazioni, backup, token o altri dati personali su GitHub.
 
 ### Collaudo
-105 gruppi di controlli simulati superati (regressioni precedenti, trasporto HTTPS e nuove verifiche). Tre suite sintetiche pubbliche sono incluse in `tests/`. La Beta.1 1.4.1 deve ancora essere verificata su dispositivo. La 1.4.0 conserva le funzionalità della Beta.2, collaudate su Kindle Oasis 10ª generazione con Bookshelf 6.9.0: 9 scenari superati (aggiornamento Storefront, consenso e annullamento Wi-Fi, verifica Hardcover in sola lettura, dati editoriali e regressioni di libri, manga e fumetti). Goodreads/DuckDuckGo e Google Libri possono restare indisponibili; i dati editoriali sono in sola lettura. Non sono stati verificati tutti i dispositivi o tutte le combinazioni di fonti.
+111 gruppi di controlli simulati superati (regressioni precedenti, trasporto HTTPS e nuove verifiche). Quattro suite sintetiche pubbliche sono incluse in `tests/`. Le prove su Kindle della Beta.1 hanno confermato il riutilizzo della cache e rilevato un caso di mancato riconoscimento del filename. La Beta.2 deve ancora essere ricollaudata sul dispositivo. La 1.4.0 conserva le funzionalità della Beta.2, collaudate su Kindle Oasis 10ª generazione con Bookshelf 6.9.0: 9 scenari superati (aggiornamento Storefront, consenso e annullamento Wi-Fi, verifica Hardcover in sola lettura, dati editoriali e regressioni di libri, manga e fumetti). Goodreads/DuckDuckGo e Google Libri possono restare indisponibili; i dati editoriali sono in sola lettura. Non sono stati verificati tutti i dispositivi o tutte le combinazioni di fonti.
 
 ## License / Licenza
 Original BookInfo IT code and its optional integration patch: **GPL-3.0-only**, see [LICENSE](LICENSE). KOReader and optional third-party plugins are separate projects and retain their own licenses. They are not bundled. External service names are used to identify data sources; this is an independent plugin, not affiliated with them.
