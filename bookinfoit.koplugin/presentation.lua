@@ -7,12 +7,15 @@ function M.editorial(r)
     if type(u)~="string" or not (u:match("^https://www%.comicsbox%.it/albo/[%w_%-]+/?$") or u:match("^https://comicsbox%.it/albo/[%w_%-]+/?$")) or type(r.comic_edition)~="table" then return end
     local e=r.comic_edition
     local fields={}
-    if type(e.publisher)=="string" and e.publisher~="" then fields[#fields+1]=e.publisher end
+    if type(e.publisher)=="string" and e.publisher~="" then fields[#fields+1]="EDITORE • "..e.publisher end
     local y,m
     if type(e.date)=="string" then y,m=e.date:match("^(%d%d%d%d)%-(%d%d)$") end
-    if y and m and tonumber(m)>=1 and tonumber(m)<=12 then fields[#fields+1]=m.."/"..y
-    elseif type(e.date)=="string" and e.date:match("^%d%d%d%d$") then fields[#fields+1]=e.date end
-    if #fields>0 then return "EDIZIONE · ComicsBox (sola lettura)\n"..table.concat(fields," · ") end
+    if y and m and tonumber(m)>=1 and tonumber(m)<=12 then fields[#fields+1]="DATA "..m.."/"..y
+    elseif type(e.date)=="string" and e.date:match("^%d%d%d%d$") then fields[#fields+1]="DATA "..e.date end
+    if #fields>0 then
+        fields[#fields+1]="ComicsBox (sola lettura)"
+        return table.concat(fields,"\n")
+    end
 end
 function M.decimal(v) return string.format('%.1f',v):gsub('%.',',') end
 function M.stars(v,icons)

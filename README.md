@@ -1,6 +1,6 @@
 # BookInfo IT for KOReader
 
-**Stable version: v1.4.1.**
+**Development build: v1.4.2-beta.1 — testing only. Stable release: v1.4.1.**
 
 BookInfo IT is a KOReader plugin for retrieving book, manga and comic metadata, Italian synopses and public ratings. It works with local files and offers optional Bookshelf integration.
 
@@ -30,7 +30,10 @@ BookInfo IT is a KOReader plugin for retrieving book, manga and comic metadata, 
 5. For optional Bookshelf tokens, use the separate [patch](patches/2-bookinfoit-tokens.lua) in `koreader/patches/`. It is not automatically installed by the Storefront plugin archive. Restart KOReader after adding it.
 
 ### Storefront
-The `main` branch contains stable v1.4.1. The `develop` branch is for future testing builds. To use the stable version, select the stable release in Storefront Versions, install it, and restart KOReader. Branch updates and installation of the earlier v1.4.0 release were verified on the test Kindle. No unofficial updater is bundled.
+The `main` branch contains stable v1.4.1. The `develop` branch is for testing builds; select it in Storefront branch tracking, pull and restart KOReader. To use the stable version, select the stable release in Storefront Versions, install it, and restart KOReader. Branch updates and installation of the earlier v1.4.0 release were verified on the test Kindle. No unofficial updater is bundled.
+
+### Changes in v1.4.2-beta.1
+- Display verified ComicsBox publisher, date and source on separate lines in the result. Unavailable fields are omitted. No changes to lookup, cache or metadata storage. 114 simulated test groups passed; device visual validation pending.
 
 ### Changes in v1.4.1
 - Recognize a strictly structured underscore-delimited comic archive name with an SBE publisher marker, a valid technical date and known scan/digital markers. Preserve issue and subtitle; verify against ComicsBox. The archive date is not used as an editorial date.
@@ -58,8 +61,11 @@ BookInfo IT cerca **voti pubblici, trama in italiano, titolo e autore verificati
 - Quando la release sarà pubblicata, estrai `bookinfoit.koplugin.zip` in `koreader/plugins/`; non cancellare impostazioni, libri o cache. Riavvia KOReader.
 - Per Bookshelf, la [patch opzionale](patches/2-bookinfoit-tokens.lua) va copiata separatamente in `koreader/patches/`. Bookshelf non è incluso.
 - È richiesto `curl` con verifica TLS dei certificati e del nome host. Il plugin non disattiva la verifica TLS; se manca curl, le ricerche online non vengono effettuate.
-- Storefront: `main` contiene la stabile v1.4.1; `develop` è destinato alle future beta. Per usare la stabile, seleziona la release stabile in Versioni, installala e riavvia KOReader. L'aggiornamento da branch e l'installazione della precedente release v1.4.0 sono stati verificati sul Kindle di prova.
+- Storefront: `main` contiene la stabile v1.4.1; `develop` è destinato alle beta: selezionalo in Storefront, esegui il pull e riavvia KOReader. Per usare la stabile, seleziona la release stabile in Versioni, installala e riavvia KOReader. L'aggiornamento da branch e l'installazione della precedente release v1.4.0 sono stati verificati sul Kindle di prova.
 - Se il Wi-Fi è disattivato, la nuova ricerca e la verifica esplicita di Hardcover chiedono conferma prima della connessione. La consultazione della cache e dei metadati locali non richiede rete.
+
+### Novità della 1.4.2 Beta.1
+- Editore, data e fonte ComicsBox su righe separate nella scheda. I campi mancanti non vengono mostrati. Nessuna modifica alle ricerche, alla cache o al salvataggio dei metadati. 114 gruppi di test simulati superati; verifica grafica su Kindle ancora da eseguire.
 
 ### Novità della 1.4.1
 - Riconoscimento dei nomi archivio fumetto con underscore, numero, sottotitolo, sigla SBE, data tecnica valida e marcatori di scansione/digitali noti. La data editoriale proviene esclusivamente dalla scheda verificata.

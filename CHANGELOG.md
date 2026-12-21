@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.4.2-beta.1 — Development (2026-12-21)
+- Split verified ComicsBox editorial details into separate publisher, date and read-only source lines, preserving original date precision and omitting missing values. Presentation-only change; 114 simulated test groups passed, device visual validation pending.
+
 ## v1.4.1 — Stable (2026-12-21)
 - Promote v1.4.1-beta.2 unchanged except for version labels, HTTP user-agent version and documentation.
 - Verified on the test Kindle: automatic structured archive-name recognition, exact ComicsBox issue lookup, and offline reopening with no Wi-Fi prompt; previous Beta.1 checks covered books, manga, comics, metadata saves and shared manga cache.
