@@ -734,15 +734,29 @@ function M.comicsPage(html,title,author,hints)
         end
     end
     local edition
-    if hints then
-        local ed,year,month=comicHints(hints)
-        local bibliog=norm(tail:sub(1,first-1))
-        if ed and not has(bibliog,norm(ed)) then return nil,"editore non corrispondente" end
-        if year and not has(bibliog," "..year.." ") then return nil,"anno non corrispondente" end
-        if month and months[tonumber(month)] and not has(bibliog," "..months[tonumber(month)].." ") then return nil,"mese non corrispondente" end
-        if ed or year then
-            edition={publisher=ed,date=year and (year..((month and months[tonumber(month)]) and "-"..month or ""))}
-        end
+    local prefix=tail:sub(1,first-1)
+    local ed,year,month=comicHints(hints)
+    local bibliog=norm(prefix)
+    if ed and not has(bibliog,norm(ed)) then return nil,"editore non corrispondente" end
+    if year and not has(bibliog," "..year.." ") then return nil,"anno non corrispondente" end
+    if month and months[tonumber(month)] and not has(bibliog," "..months[tonumber(month)].." ") then return nil,"mese non corrispondente" end
+    -- A verified issue may have the publisher and month at the start of its
+    -- heading's content, even when the local filename has no editorial hints.
+    -- Accept only recognizable publisher names, followed immediately by month/year.
+    local pub,m,y=prefix:match("^%s*(.-)%s+(%S+)%s+(%d%d%d%d)%s")
+    local month_index
+    if m then for i,v in ipairs(months) do if m:lower()==v then month_index=i end end end
+    local publisher_key=pub and trim(norm(pub)) or ""
+    local known={["sergio bonelli editore"]=true,["panini comics"]=true,["bao publishing"]=true,["acme comics"]=true,["star comics"]=true}
+    if pub and month_index and tonumber(y)>=1900 and tonumber(y)<=2100
+        and #pub<=100 and not pub:match("%d")
+        and (known[publisher_key] or (ed and norm(comicPublisher(pub))==norm(ed))) then
+        if ed and norm(comicPublisher(pub))~=norm(ed) then return nil,"editore non corrispondente" end
+        if year and y~=year then return nil,"anno non corrispondente" end
+        if month and string.format("%02d",month_index)~=month then return nil,"mese non corrispondente" end
+        edition={publisher=pub,date=y.."-"..string.format("%02d",month_index)}
+    elseif ed or year then
+        edition={publisher=ed,date=year and (year..((month and months[tonumber(month)]) and "-"..month or ""))}
     end
     local credits=tail:sub(1,credit_end)
     if author and trim(author)~="" then
@@ -823,9 +837,12 @@ local function namesMatch(found,expected)
     for _,n in ipairs(expected) do if not found[n] then return false end end
     return true
 end
+local function http202(err)
+    return tostring(err or ""):find("HTTP 202",1,true)~=nil
+end
 local function ratingBlocked(body,err)
     local e=tostring(err or "")
-    if e:match("403") or e:match("429") or e:match("503") or e:lower():find("anti-bot",1,true) then return true end
+    if http202(e) or e:match("403") or e:match("429") or e:match("503") or e:lower():find("anti-bot",1,true) then return true end
     if type(body)~="string" then return false end
     local low=body:lower()
     return low:find("cf-chl-",1,true) or low:find("/cdn-cgi/challenge-platform",1,true)
@@ -833,6 +850,10 @@ local function ratingBlocked(body,err)
         or low:find("<title>just a moment",1,true) or low:find("<title>access denied",1,true)
 end
 M.ratingBlocked=ratingBlocked
+function M.ratingLimitReason(body,err)
+    if http202(err) then return "HTTP 202: risposta non utilizzabile; richieste sospese" end
+    return "richiesta limitata (403/429/503 o verifica anti-bot)"
+end
 local function nativePage(label,html,title,author,json)
     if not nativeTitle(heading(html),title) then return nil,"titolo non esatto" end
     local expected=authorNames(author)
@@ -883,7 +904,8 @@ function M.nativeRating(label,title,author,get,json)
         base="https://comicbookroundup.com";search=base.."/search_results.php?f_search=";validator=M.roundupURL
     else return nil,nil,"fonte non supportata" end
     local body,err=get(search..M.encode(title.." "..author))
-    if ratingBlocked(body,err) then return nil,nil,"accesso limitato; nessun ulteriore tentativo" end
+    if http202(err) then return nil,nil,M.ratingLimitReason(body,err) end
+    if ratingBlocked(body,err) then return nil,nil,"accesso limitato; "..M.ratingLimitReason(body,err).."; nessun ulteriore tentativo" end
     if not body then return nil,nil,tostring(err or "ricerca diretta non disponibile") end
     local candidates,seen={},{}
     for tag,label_text in body:gmatch("(<[aA]%s[^>]*>)(.-)</[aA]>") do
@@ -902,7 +924,8 @@ function M.nativeRating(label,title,author,get,json)
     local uncertain=false
     for _,u in ipairs(candidates) do
         local html,e=get(u)
-        if ratingBlocked(html,e) then return nil,nil,"accesso limitato durante verifica; nessun ulteriore tentativo" end
+        if http202(e) then return nil,nil,M.ratingLimitReason(html,e) end
+        if ratingBlocked(html,e) then return nil,nil,"accesso limitato durante verifica; "..M.ratingLimitReason(html,e).."; nessun ulteriore tentativo" end
         if not html then return nil,nil,"verifica incompleta delle schede candidate: "..tostring(e or "rete") end
         local p,why=nativePage(label,html,title,author,json)
         if p then found[#found+1]={p=p,u=u}
@@ -935,26 +958,34 @@ function M.lookup(book,fetch,json)
     local search_title=book.comic and M.cleanComicTitle(book.title) or book.title
     local query=search_title.." "..(book.author or "")
     local ddg_blocked=book.skip_ddg or false
+    local ddg_reason=book.ddg_limited_reason or "pausa dopo limite di accesso o verifica anti-bot"
     local comics_blocked=false
     local rating_blocked={}
     local function get(url)
         local ddg=url:find("duckduckgo.com/",1,true)~=nil
         local comics=allowed(url,"comicsbox.it")
         local rating_site=allowed(url,"goodreads.com") and "Goodreads" or allowed(url,"comicbookroundup.com") and "Comic Book RoundUp"
-        if rating_site and rating_blocked[rating_site] then return nil,rating_site..": pausa dopo limite di accesso" end
+        if rating_site and rating_blocked[rating_site] then return nil,rating_site..": pausa ("..rating_blocked[rating_site]..")" end
         if comics and comics_blocked then return nil,"ComicsBox: richieste sospese dopo limite di accesso" end
-        if ddg and ddg_blocked then return nil,"DuckDuckGo: verifica anti-bot richiesta (altre richieste sospese)" end
+        if ddg and ddg_blocked then return nil,"DuckDuckGo: "..ddg_reason.." (altre richieste sospese)" end
         local s,e=fetch(url)
         if rating_site and ratingBlocked(s,e) then
-            rating_blocked[rating_site]=true
-            return nil,rating_site..": richiesta limitata (403/429/503 o verifica anti-bot)"
+            rating_blocked[rating_site]=M.ratingLimitReason(s,e)
+            return nil,rating_site..": "..rating_blocked[rating_site]
         end
         local function comicTrace(u,body,err)
             if comics then result.notes[#result.notes+1]="ComicsBox: richiesta "..u.." · "..(body and "risposta ricevuta" or tostring(err or "risposta assente")) end
         end
         comicTrace(url,s,e)
-        if ddg and ((s and (s:find("anomaly-modal",1,true) or s:find("anomaly.js",1,true))) or (not s and (tostring(e):find("429",1,true) or tostring(e):find("403",1,true)))) then
-            ddg_blocked=true; result.ddg_limited_at=os.time(); return nil,"DuckDuckGo: verifica anti-bot richiesta"
+        if ddg then
+            local reason
+            if http202(e) then reason="HTTP 202: risposta non utilizzabile"
+            elseif s and (s:find("anomaly-modal",1,true) or s:find("anomaly.js",1,true)) then reason="verifica anti-bot richiesta"
+            elseif not s and (tostring(e):find("429",1,true) or tostring(e):find("403",1,true)) then reason="limite di accesso ("..tostring(e)..")" end
+            if reason then
+                ddg_blocked=true;ddg_reason=reason;result.ddg_limited_at=os.time();result.ddg_limited_reason=reason
+                return nil,"DuckDuckGo: "..reason
+            end
         end
         local function comicsLimited(body,err)
             return comics and (tostring(err):match("429") or tostring(err):match("403") or (type(body)=="string" and (body:find("cf%-chl%-") or body:find("/cdn%-cgi/challenge%-platform"))))
@@ -1093,7 +1124,7 @@ function M.lookup(book,fetch,json)
                 local ed,yr,mo=comicHints(book.title)
                 local _,issue=M.comicIssue(search_title)
                 if rating_blocked[label] then
-                    result.notes[#result.notes+1]=label..": limite di accesso; ricerca diretta sospesa."
+                    result.notes[#result.notes+1]=label..": "..rating_blocked[label].."; ricerca diretta sospesa."
                 elseif issue and (ed or yr or mo) then
                     result.notes[#result.notes+1]=label..": edizione numerata con dati editoriali; usare URL manuale per evitare edizioni diverse."
                 elseif label=="Comic Book RoundUp" and not book.american then
@@ -1300,7 +1331,7 @@ function M.lookup(book,fetch,json)
             result.notes[#result.notes+1]="Google Libri: "..(body and "nessuna corrispondenza italiana" or tostring(err))
         end
     end
-    if book.skip_google and not manual_qlibri and (not result.rating or not (result.description or fallback)) then result.notes[#result.notes+1]="Google Libri: pausa dopo errore 429." end
+    if book.skip_google and not manual_qlibri and (not result.rating or not (result.description or fallback)) then result.notes[#result.notes+1]="Google Libri: pausa dopo errore 429 (15 minuti nella sessione)." end
     if not result.description and fallback then result.description,result.description_source,result.description_url=fallback[1],fallback[2],fallback[3] end
     if not result.description and excerpt then result.excerpt,result.excerpt_source,result.excerpt_url=excerpt[1],excerpt[2],excerpt[3] end
     if result.description then result.description=M.short(result.description,12000) end

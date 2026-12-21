@@ -29,6 +29,20 @@ local W=dofile(dir.."wikidata.lua")
 local F=dofile(dir.."folders.lua")
 local BookInfoIT=WidgetContainer:extend{ name="bookinfoit", is_doc_only=false }
 local function message(s) UIManager:show(InfoMessage:new{text=s}) end
+-- Ask before handing a disconnected device to KOReader's network manager.
+-- Reading cached entries, diagnostics and saving metadata never use this gate.
+function BookInfoIT:withOnline(action,callback)
+    local ok,connected=pcall(function() return NetworkMgr:isConnected() end)
+    local function proceed()
+        if self._bookinfoit_closed or self.busy then return end
+        NetworkMgr:runWhenOnline(callback)
+    end
+    if ok and connected then proceed();return end
+    UIManager:show(ConfirmBox:new{
+        text=action.." richiede una connessione Internet. Vuoi attivare il Wi-Fi? I dati salvati restano invariati se annulli.",
+        ok_text="Connetti",cancel_text="Annulla",ok_callback=proceed,
+    })
+end
 local function file_ok(f) return type(f)=="string" and lfs.attributes(f,"mode")=="file" end
 local function str(s) if type(s)=="table" then local a={}; for _,v in ipairs(s) do if type(v)=="string" then a[#a+1]=v end end; return table.concat(a,", ") end; return type(s)=="string" and P.clean(s) or "" end
 local function copy(t) local o={}; if type(t)=="table" then for k,v in pairs(t) do o[k]=v end end; return o end
@@ -505,11 +519,11 @@ function BookInfoIT:show(file,r,refresh)
             local updated=copy(r);updated.display_title=updated.display_title or (r.explicit_query and r.title) or self:book(file).title
             UIManager:show(ConfirmBox:new{text="Salvare solo titolo/autore? "..updated.display_title.." / "..(updated.author or "")..identityNotice(),ok_text="Salva",ok_callback=function() self:saveDescription(file,updated,refresh,true,true) end})
         end}},
-        {{text="Aggiorna",callback=function() close(); local q=self:queryFrom(file,r);q.force_refresh=true;self:search(file,q,refresh) end},{text="Modifica ricerca",callback=function() close();self:editQuery(file,self:queryFrom(file,r),refresh) end}},
+        {{text="Aggiorna",callback=function() local q=self:queryFrom(file,r);q.force_refresh=true;self:search(file,q,refresh,close) end},{text="Modifica ricerca",callback=function() close();self:editQuery(file,self:queryFrom(file,r),refresh) end}},
         {{text="Fonti e diagnostica",callback=function() self:diagnostics(r,file) end},{text="Verifica Hardcover",callback=function() self:checkHardcover(file,r) end}},
         {{text="Chiudi",callback=close}}
     }
-    local title="Voto e trama (IT) · 1.4.0 Beta.1"
+    local title="Voto e trama (IT) · 1.4.0 Beta.2"
     local ok,view=pcall(NV.new,file,r,buttons,self.ui,V,title)
     dlg=ok and view or TextViewer:new{title=title,text=table.concat(lines,"\n"),buttons_table=buttons}
     if not ok then logger.warn("BookInfo IT native view:",view) end
@@ -532,7 +546,7 @@ function BookInfoIT:checkHardcover(file,r)
     local token=self:hardcoverToken()
     if not token then message("Token Hardcover non disponibile. Configuralo in Strumenti > Voto e trama (IT) > Hardcover: configura / disattiva.");return end
     local book=self:queryFrom(file,r);if not book.author or book.author=="" then book.author=r.author end
-    NetworkMgr:runWhenOnline(function()
+    self:withOnline("Verifica Hardcover",function()
         if self.busy then return end
         self.busy=true
         local wait=InfoMessage:new{text="Verifica pubblica Hardcover…"};UIManager:show(wait)
@@ -572,21 +586,25 @@ function BookInfoIT:perform(file,book)
     end
     book.direct_search=true
     book.native_rating_search=true
-    book.skip_google=self.google_limited_at and os.time()-self.google_limited_at<300 or false
+    book.skip_google=self.google_limited_at and os.time()-self.google_limited_at<900 or false
     book.skip_ddg=self.ddg_limited_at and os.time()-self.ddg_limited_at<300 or false
+    book.ddg_limited_reason=book.skip_ddg and self.ddg_limited_reason or nil
     local j=require("json");local rawfetch=T.new()
     local function fetch(u)
         local ac=u:match('^https://www%.animeclick%.it/') or u:match('^https://animeclick%.it/')
         if ac and self.ac_limited_at and os.time()-self.ac_limited_at<300 then return nil,"AnimeClick: pausa dopo HTTP 429/403" end
-        local rs=u:match('^https://www%.goodreads%.com/') and 'Goodreads' or u:match('^https://comicbookroundup%.com/') and 'Comic Book RoundUp'
+        local rs=(u:match('^https://www%.goodreads%.com/') or u:match('^https://goodreads%.com/')) and 'Goodreads' or (u:match('^https://comicbookroundup%.com/') or u:match('^https://www%.comicbookroundup%.com/')) and 'Comic Book RoundUp'
         self.rating_limited=self.rating_limited or {}
+        self.rating_limited_reason=self.rating_limited_reason or {}
         if rs and self.rating_limited[rs] and os.time()-self.rating_limited[rs]<300 then
-            return nil,rs..": pausa dopo HTTP 403/429/503 o verifica anti-bot"
+            return nil,rs..": pausa di 5 minuti ("..(self.rating_limited_reason[rs] or "limite di accesso")..")"
         end
         local body,err=rawfetch(u)
         if rs and P.ratingBlocked(body,err) then
             self.rating_limited[rs]=os.time()
-            return nil,rs..": richiesta limitata (403/429/503 o verifica anti-bot)"
+            local reason=P.ratingLimitReason(body,err)
+            self.rating_limited_reason[rs]=reason
+            return nil,rs..": "..reason
         end
         if ac and (tostring(err):match('429') or tostring(err):match('403') or (type(body)=='string' and (body:find('cf%-chl%-') or body:find('/cdn%-cgi/challenge%-platform')))) then self.ac_limited_at=os.time();return nil,"AnimeClick: richiesta limitata (429/403 o verifica anti-bot)" end
         return body,err
@@ -607,7 +625,7 @@ function BookInfoIT:perform(file,book)
     end
     if previous and previous.author_source=="AnimeClick (staff)" and not book.explicit_query then book.author_from_source=true end
     local r=P.lookup(book,fetch,j.decode)
-    if r.ddg_limited_at then self.ddg_limited_at=r.ddg_limited_at end
+    if r.ddg_limited_at then self.ddg_limited_at=r.ddg_limited_at;self.ddg_limited_reason=r.ddg_limited_reason end
     local transient
     if is_manga and not (r.rating and r.description and r.author and r.author~="") then
         local ok,c,e=pcall(A.lookup,P.seriesTitle(book.title),book.author or "",self.public_post,j,P)
@@ -633,16 +651,16 @@ function BookInfoIT:perform(file,book)
         else r.notes[#r.notes+1]="AniList: "..(ok and tostring(e or "nessun risultato") or "errore API") end
         -- Legacy sources remain fallback, after the API; no repeated search-engine calls.
         if not book.anime_url and not (r.description and r.rating and r.author and r.author~="") and not r.description then
-            local q=copy(book);q.manga_api_first=false;q.skip_ddg=book.skip_ddg or self.ddg_limited_at and os.time()-self.ddg_limited_at<300;q.direct_search=false;q.skip_google=book.skip_google;q.no_manga_ddg=false
+            local q=copy(book);q.manga_api_first=false;q.skip_ddg=book.skip_ddg or self.ddg_limited_at and os.time()-self.ddg_limited_at<300;q.direct_search=false;q.skip_google=book.skip_google;q.ddg_limited_reason=self.ddg_limited_reason;q.no_manga_ddg=false
             local legacy=P.lookup(q,fetch,j.decode)
             for _,n in ipairs(legacy.notes or {}) do r.notes[#r.notes+1]=n end
             for _,k in ipairs({"description","description_source","description_url","rating","count","rating_source","rating_url","author","author_source","excerpt","excerpt_source","excerpt_url","google_limited_at"}) do if (r[k]==nil or r[k]=="") and legacy[k]~=nil then r[k]=legacy[k] end end
-            if legacy.ddg_limited_at then self.ddg_limited_at=legacy.ddg_limited_at end
+            if legacy.ddg_limited_at then self.ddg_limited_at=legacy.ddg_limited_at;self.ddg_limited_reason=legacy.ddg_limited_reason end
         end
     end
     r.query_author=book.author or "";r.isbn=book.isbn;r.anime_url=book.anime_url;r.manual_rating_url=book.manual_rating_url;r.explicit_query=book.explicit_query and true or nil
     if r.google_limited_at then self.google_limited_at=r.google_limited_at end
-    if r.ddg_limited_at then self.ddg_limited_at=r.ddg_limited_at end
+    if r.ddg_limited_at then self.ddg_limited_at=r.ddg_limited_at;self.ddg_limited_reason=r.ddg_limited_reason end
     -- Keep Italian synopsis from 1.2.6. Supplemental catalogs provide only authors and public ratings.
     if same and (not r.author or r.author=="") and previous.author and previous.author~="" then r.author,r.author_source=previous.author,previous.author_source end
     local token=self:hardcoverToken();local client=token and HC.client(token,j,lfs)
@@ -704,11 +722,12 @@ function BookInfoIT:perform(file,book)
     end
     return r
 end
-function BookInfoIT:search(file,book,refresh)
+function BookInfoIT:search(file,book,refresh,on_start)
     if self.busy then message("Ricerca già in corso.");return end
     if not book or not book.title or book.title=="" then message("Inserisci il titolo del libro.");return end
-    NetworkMgr:runWhenOnline(function()
+    self:withOnline("La ricerca online",function()
         if self.busy then return end
+        if on_start then on_start() end
         self.busy=true;self.auto_attempted[file]=true
         local wait=InfoMessage:new{text="Ricerca voto e trama in corso…"};UIManager:show(wait)
         UIManager:scheduleIn(0.2,function()
@@ -739,7 +758,7 @@ function BookInfoIT:batchFiles(files,capped,unreadable)
             if which=="all" or (which=="missing" and (not r or not r.description or not r.rating or not r.author or r.author=="")) or (which=="rating" and (not r or not r.rating)) or (which=="failed" and failures[f]) then todo[#todo+1]=f end
         end
         if #todo==0 then message("Nessun libro da elaborare. Individuati: "..#files.."; in cache: "..cached);return end
-        UIManager:show(ConfirmBox:new{text="Elaborare "..#todo.." libri? Solo cache, nessuna modifica automatica dei metadati. Pausa ogni 5 libri.",ok_text="Avvia",ok_callback=function() NetworkMgr:runWhenOnline(function() self:runBatch(todo,which=="all") end) end})
+        UIManager:show(ConfirmBox:new{text="Elaborare "..#todo.." libri? La ricerca online può attivare il Wi-Fi. Solo cache, nessuna modifica automatica dei metadati. Pausa ogni 5 libri.",ok_text="Avvia",ok_callback=function() NetworkMgr:runWhenOnline(function() self:runBatch(todo,which=="all") end) end})
     end
     local ButtonDialog=require("ui/widget/buttondialog");local dlg
     local function btn(text,which) return {text=text,callback=function() UIManager:close(dlg);launch(which) end} end
@@ -764,7 +783,7 @@ function BookInfoIT:runBatch(files,force)
             local persisted=ok and (not r.online_only and r or self:getCached(f))
             if persisted and persisted.rating and persisted.description and persisted.author and persisted.author~="" then success=success+1
             elseif persisted and (persisted.rating or persisted.description or (persisted.author_source and persisted.author)) then partial=partial+1
-            elseif ok and (function() local n=table.concat(r.notes or {}," "):lower();return n:find("429",1,true) or n:find("403",1,true) or n:find("anti-bot",1,true) or n:find("modulo pubblico del catalogo non riconosciuto",1,true) or n:find("tls",1,true) end)() then blocked=blocked+1
+            elseif ok and (function() local n=table.concat(r.notes or {}," "):lower();return n:find("HTTP 202",1,true) or n:find("429",1,true) or n:find("403",1,true) or n:find("anti-bot",1,true) or n:find("modulo pubblico del catalogo non riconosciuto",1,true) or n:find("tls",1,true) end)() then blocked=blocked+1
             else failed=failed+1 end
             log[#log+1]=(f:match("[^/]+$") or f)..": "..(ok and r.description and "trama" or "—")..(ok and r.rating and (" / "..V.decimal(r.rating).."/5") or "")..(ok and r.author and r.author~="" and (" / "..r.author) or "")
             if ok and r.online_only then log[#log+1]="AniList: dati online non salvati; ripetere ricerca singola per consultarli." end

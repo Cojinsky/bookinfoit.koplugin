@@ -139,9 +139,9 @@ function M.hardcover(book,request)
     if not data then return nil,e end
     local candidate,reason=choose(rowsFrom(data),book)
     if candidate or reason~='nessuna corrispondenza esatta' or norm(book.author)=='' then return candidate,reason end
-    local extended=request(prefix..'alternative_titles'..suffix,{})
+    local extended,extended_error=request(prefix..'alternative_titles'..suffix,{})
     if extended then return choose(rowsFrom(extended),book) end
-    return nil,reason..'; alias Hardcover non verificabili'
+    return nil,reason..'; alias Hardcover non verificabili'..(extended_error and (' ('..tostring(extended_error)..')') or '')
 
 end
 function M.enrich(r,book,fetch,P,json,hardcover)
