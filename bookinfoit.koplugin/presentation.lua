@@ -10,10 +10,10 @@ function M.editorial(r)
     if type(e.publisher)=="string" and e.publisher~="" then fields[#fields+1]="EDITORE • "..e.publisher end
     local y,m
     if type(e.date)=="string" then y,m=e.date:match("^(%d%d%d%d)%-(%d%d)$") end
-    if y and m and tonumber(m)>=1 and tonumber(m)<=12 then fields[#fields+1]="DATA "..m.."/"..y
-    elseif type(e.date)=="string" and e.date:match("^%d%d%d%d$") then fields[#fields+1]="DATA "..e.date end
+    if y and m and tonumber(m)>=1 and tonumber(m)<=12 then fields[#fields+1]="DATA • "..m.."/"..y
+    elseif type(e.date)=="string" and e.date:match("^%d%d%d%d$") then fields[#fields+1]="DATA • "..e.date end
     if #fields>0 then
-        fields[#fields+1]="ComicsBox (sola lettura)"
+        fields[#fields+1]="FONTE • ComicsBox"
         return table.concat(fields,"\n")
     end
 end

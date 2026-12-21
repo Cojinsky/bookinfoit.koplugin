@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.4.2-beta.2 — Development (2026-12-21)
+- Use consistent EDITORE •, DATA • and FONTE • labels for verified editorial data; source name replaces the inline read-only wording. Data stays read-only and diagnostics retain that indication. 114 simulated test groups passed; visual device test pending.
+
 ## v1.4.2-beta.1 — Development (2026-12-21)
 - Split verified ComicsBox editorial details into separate publisher, date and read-only source lines, preserving original date precision and omitting missing values. Presentation-only change; 114 simulated test groups passed, device visual validation pending.
 
