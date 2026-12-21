@@ -1,9 +1,14 @@
 # Changelog
 
+## v1.4.1 — Stable (2026-12-21)
+- Promote v1.4.1-beta.2 unchanged except for version labels, HTTP user-agent version and documentation.
+- Verified on the test Kindle: automatic structured archive-name recognition, exact ComicsBox issue lookup, and offline reopening with no Wi-Fi prompt; previous Beta.1 checks covered books, manga, comics, metadata saves and shared manga cache.
+- 111 simulated test groups passed. Editorial fields remain read-only; ratings may be unavailable or series-level. External source availability and other devices are not guaranteed.
+
 ## v1.4.1-beta.2 — Development (2026-12-21)
 - Fix recognition of explicitly structured underscore-separated comic archive names with SBE publisher, a valid technical date and known technical suffix; verify series, issue, subtitle and publisher against the catalogue. Do not treat archive dates or scan credits as editorial facts.
 - Correct singular/plural diagnostics and clarify whole-second duration resolution.
-- Preserve metadata, cache, source verification and stable release; 111 simulated test groups passed. Device regression testing pending.
+- Preserve metadata, cache, source verification and stable release; 111 simulated test groups passed. The archive-name and offline reopening regressions subsequently passed on the test Kindle.
 
 ## v1.4.1-beta.1 — Development (2026-12-21)
 - Revalidate verified issue and editorial URLs before searching indexes or search engines again; reuse verified Italian source pages.
