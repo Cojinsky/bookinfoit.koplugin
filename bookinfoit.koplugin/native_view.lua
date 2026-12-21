@@ -59,6 +59,9 @@ function M.new(file,r,buttons,ui,V,title)
     local body={'TRAMA',r.description or 'Trama verificabile non disponibile.'}
     if r.description_source and r.description_source~='' then body[#body+1]='Fonte: '..r.description_source end
     if r.excerpt then body[#body+1]='ESTRATTO EDITORIALE (non trama verificata)\n'..r.excerpt end
-    return Viewer:new{title=title,text=body[1]..'\n'..table.concat(body,'\n\n',2),buttons_table=buttons,alignment='left'}
+    local editorial=V.editorial(r)
+    local plot=body[1]..'\n'..table.concat(body,'\n\n',2)
+    if editorial then plot=editorial..'\n\n'..plot end
+    return Viewer:new{title=title,text=plot,buttons_table=buttons,alignment='left'}
 end
 return M

@@ -1,5 +1,19 @@
 -- SPDX-License-Identifier: GPL-3.0-only
 local M={}
+-- Display only bibliographic fields associated with a verified ComicsBox issue.
+-- No inferred day, no automatic metadata writes.
+function M.editorial(r)
+    local u=r.comic_identity_url
+    if type(u)~="string" or not (u:match("^https://www%.comicsbox%.it/albo/[%w_%-]+/?$") or u:match("^https://comicsbox%.it/albo/[%w_%-]+/?$")) or type(r.comic_edition)~="table" then return end
+    local e=r.comic_edition
+    local fields={}
+    if type(e.publisher)=="string" and e.publisher~="" then fields[#fields+1]=e.publisher end
+    local y,m
+    if type(e.date)=="string" then y,m=e.date:match("^(%d%d%d%d)%-(%d%d)$") end
+    if y and m and tonumber(m)>=1 and tonumber(m)<=12 then fields[#fields+1]=m.."/"..y
+    elseif type(e.date)=="string" and e.date:match("^%d%d%d%d$") then fields[#fields+1]=e.date end
+    if #fields>0 then return "EDIZIONE · ComicsBox (sola lettura)\n"..table.concat(fields," · ") end
+end
 function M.decimal(v) return string.format('%.1f',v):gsub('%.',',') end
 function M.stars(v,icons)
     local f=icons and '\239\128\133' or '★'; local h=icons and '\239\132\163' or '⯪'; local e=icons and '\239\128\134' or '☆'

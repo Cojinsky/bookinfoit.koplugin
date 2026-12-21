@@ -27,6 +27,7 @@ local S=dofile(dir.."series.lua")
 local POST=dofile(dir.."public_post.lua")
 local W=dofile(dir.."wikidata.lua")
 local F=dofile(dir.."folders.lua")
+local R=dofile(dir.."request_cache.lua")
 local BookInfoIT=WidgetContainer:extend{ name="bookinfoit", is_doc_only=false }
 local function message(s) UIManager:show(InfoMessage:new{text=s}) end
 -- Ask before handing a disconnected device to KOReader's network manager.
@@ -76,6 +77,7 @@ function BookInfoIT:init()
     if type(self.entries)~="table" then self.entries={} end
     self.options=LuaSettings:open(DataStorage:getSettingsDir().."/bookinfoit_options.lua")
     self.auto_attempted={}
+    self.discovery_cache=R.discovery()
     self.failures=LuaSettings:open(DataStorage:getSettingsDir().."/bookinfoit_failures.lua")
     package.loaded["bookinfoit.bridge"]=self
     self:registerBookshelfTokens()
@@ -469,6 +471,10 @@ function BookInfoIT:diagnostics(r,file)
     end
 
     if r.online_only then lines[#lines+1]="AniList: consultazione online; voto/autore non salvati automaticamente." end
+    if type(r.get_stats)=="table" then
+        local m=r.get_stats
+        lines[#lines+1]=string.format("Ricerca: %d richieste GET, %d riutilizzi temporanei; durata complessiva %d s (richieste POST non conteggiate).",tonumber(m.requests) or 0,tonumber(m.hits) or 0,tonumber(m.seconds) or 0)
+    end
     if r.at then lines[#lines+1]="Ricerca: "..os.date("%d/%m/%Y %H:%M",r.at) end
     if r.last_attempt_at then lines[#lines+1]="Ultimo tentativo: "..os.date("%d/%m/%Y %H:%M",r.last_attempt_at) end
     if r.notes and #r.notes>0 then lines[#lines+1]="\nEsito fonti:\n"..table.concat(r.notes,"\n") end
@@ -495,6 +501,8 @@ function BookInfoIT:show(file,r,refresh)
     self:registerBookAction()
     local lines={r.display_title or r.title or "Libro",r.author or "",""}
     for _,line in ipairs(rating_lines(r)) do lines[#lines+1]=line end
+    local editorial=V.editorial(r)
+    if editorial then lines[#lines+1]="\n"..editorial end
     lines[#lines+1]="\nTRAMA\n"..(r.description or "Trama verificabile non disponibile.")
     if r.description then lines[#lines+1]="\nFonte trama: "..(r.description_source or "") end
     if r.excerpt then lines[#lines+1]="\nESTRATTO EDITORIALE (non trama verificata)\n"..r.excerpt end
@@ -523,7 +531,7 @@ function BookInfoIT:show(file,r,refresh)
         {{text="Fonti e diagnostica",callback=function() self:diagnostics(r,file) end},{text="Verifica Hardcover",callback=function() self:checkHardcover(file,r) end}},
         {{text="Chiudi",callback=close}}
     }
-    local title="Voto e trama (IT) · 1.4.0"
+    local title="Voto e trama (IT) · 1.4.1 Beta.1"
     local ok,view=pcall(NV.new,file,r,buttons,self.ui,V,title)
     dlg=ok and view or TextViewer:new{title=title,text=table.concat(lines,"\n"),buttons_table=buttons}
     if not ok then logger.warn("BookInfo IT native view:",view) end
@@ -583,15 +591,20 @@ function BookInfoIT:perform(file,book)
     if same then
         if previous.rating_source=="QLibri" then book.cached_qlibri_url=previous.rating_url end
         book.cached_description_url=previous.description_url;book.cached_rating_url=previous.rating_url
+        book.cached_comic_identity_url=previous.comic_identity_url
     end
     book.direct_search=true
     book.native_rating_search=true
     book.skip_google=self.google_limited_at and os.time()-self.google_limited_at<900 or false
     book.skip_ddg=self.ddg_limited_at and os.time()-self.ddg_limited_at<300 or false
     book.ddg_limited_reason=book.skip_ddg and self.ddg_limited_reason or nil
-    local j=require("json");local rawfetch=T.new()
+    local j=require("json")
+    self.discovery_cache=self.discovery_cache or R.discovery()
+    local rawfetch,stats=R.wrap(T.new(),self.discovery_cache,book.force_refresh)
     local function fetch(u)
         local ac=u:match('^https://www%.animeclick%.it/') or u:match('^https://animeclick%.it/')
+        local cb=u:match('^https://www%.comicsbox%.it/') or u:match('^https://comicsbox%.it/')
+        if cb and self.cb_limited_at and os.time()-self.cb_limited_at<300 then return nil,"ComicsBox: pausa ("..(self.cb_limited_reason or "limite di accesso")..")" end
         if ac and self.ac_limited_at and os.time()-self.ac_limited_at<300 then return nil,"AnimeClick: pausa dopo HTTP 429/403" end
         local rs=(u:match('^https://www%.goodreads%.com/') or u:match('^https://goodreads%.com/')) and 'Goodreads' or (u:match('^https://comicbookroundup%.com/') or u:match('^https://www%.comicbookroundup%.com/')) and 'Comic Book RoundUp'
         self.rating_limited=self.rating_limited or {}
@@ -600,6 +613,16 @@ function BookInfoIT:perform(file,book)
             return nil,rs..": pausa di 5 minuti ("..(self.rating_limited_reason[rs] or "limite di accesso")..")"
         end
         local body,err=rawfetch(u)
+        if cb then
+            local code=tostring(err):match("^HTTP (%d+)$")
+            if code=="429" or code=="403" or code=="202" then
+                self.cb_limited_at,self.cb_limited_reason=os.time(),"HTTP "..code
+                return nil,"HTTP "..code
+            elseif type(body)=="string" and (body:find("cf-chl-",1,true) or body:find("/cdn-cgi/challenge-platform",1,true)) then
+                self.cb_limited_at,self.cb_limited_reason=os.time(),"verifica anti-bot"
+                return nil,"ComicsBox: verifica anti-bot"
+            end
+        end
         if rs and P.ratingBlocked(body,err) then
             self.rating_limited[rs]=os.time()
             local reason=P.ratingLimitReason(body,err)
@@ -704,6 +727,7 @@ function BookInfoIT:perform(file,book)
         if r.comic_identity_url then note=note:gsub("scheda da verificare","scheda verificata") end
         r.notes[#r.notes+1]=note
     end
+    r.get_stats=stats()
     local unique,seen={},{};for _,note in ipairs(r.notes or {}) do if not seen[note] then unique[#unique+1]=note;seen[note]=true end end;r.notes=unique
     if r.rating or r.description or r.excerpt or (r.comic_identity_url and r.display_title) or (r.author_source and r.author and r.author_source~="Ricerca manuale (utente)") then self:store(file,r)
     elseif book.explicit_query then
@@ -928,7 +952,10 @@ function BookInfoIT:open(file,props,refresh)
         local failure=self.failures and (self.failures:readSetting("entries",{}) or {})[file]
         local recent=failure and failure.at and os.time()-failure.at<120
         -- No new Wi-Fi prompt for an existing cached book. Retry incomplete cache once per session when already connected.
-        if ok and online and not recent and not self.auto_attempted[file] and (not r.description or not r.rating or not r.author or r.author=="") then local q=self:manualQuery(file) or (r.explicit_query or r.anime_url or r.manual_rating_url) and self:queryFrom(file,r) or self:book(file,props);self:search(file,q,refresh);return end
+        -- An identified comic is a valid partial result. Do not start a slow
+        -- search just because ratings/credits are absent; Aggiorna remains explicit.
+        local verified_issue=P.comicsURL(r.comic_identity_url) and type(r.display_title)=="string" and r.display_title~=""
+        if ok and online and not verified_issue and not recent and not self.auto_attempted[file] and (not r.description or not r.rating or not r.author or r.author=="") then local q=self:manualQuery(file) or (r.explicit_query or r.anime_url or r.manual_rating_url) and self:queryFrom(file,r) or self:book(file,props);self:search(file,q,refresh);return end
         self:show(file,r,refresh);return
     end
     local book=self:manualQuery(file) or self:book(file,props);local shared=S.find(self.entries,file,book,P);if shared then self:store(file,shared);self:show(file,shared,refresh);return end; self:search(file,book,refresh)
@@ -943,7 +970,7 @@ function BookInfoIT:addToMainMenu(menu_items)
         {text="Scegli un libro",callback=function() self:choose() end},
         {text="Ricerca multipla / seleziona libri",callback=function() self:chooseBatch() end},
         {text="Hardcover: configura / disattiva",callback=function() self:configureHardcover() end},
-        {text="Svuota cache BookInfo IT",callback=function() UIManager:show(ConfirmBox:new{text="Eliminare solo la cache dei voti e delle trame? I metadati già salvati resteranno invariati.",ok_callback=function() self.entries={}; self.cache:saveSetting("entries",{}); self.cache:flush(); message("Cache svuotata.") end}) end}
+        {text="Svuota cache BookInfo IT",callback=function() UIManager:show(ConfirmBox:new{text="Eliminare solo la cache dei voti e delle trame? I metadati già salvati resteranno invariati.",ok_callback=function() self.entries={}; self.discovery_cache=R.discovery(); self.cache:saveSetting("entries",{}); self.cache:flush(); message("Cache svuotata.") end}) end}
     }}
 end
 return BookInfoIT

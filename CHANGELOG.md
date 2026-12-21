@@ -1,9 +1,17 @@
 # Changelog
 
+## v1.4.1-beta.1 — Development (2026-12-21)
+- Revalidate verified issue and editorial URLs before searching indexes or search engines again; reuse verified Italian source pages.
+- Bounded memory-only GET reuse and five-minute ComicsBox discovery index cache; explicit refresh bypasses shared index reuse; issue pages are re-fetched on every search.
+- Open cached verified comic identities without silently retrying incomplete data. Explicit Refresh remains available.
+- Show verified publisher and month/year in the main result; do not write editorial metadata.
+- GET request/reuse counts and total search duration in diagnostics; temporary ComicsBox access cooldown shared across searches.
+- Preserve v1.4.0 cache and settings; no change to personal ratings or saved metadata. 105 simulated test groups passed; device validation pending.
+
 ## v1.4.0 — Stable (2026-12-21)
 - Promote v1.4.0-beta.2 with version labels and documentation updated; no functional code changes.
 - Nine on-device scenarios passed on Kindle Oasis 10th generation with Bookshelf 6.9.0, including Storefront branch updates, Wi-Fi consent/cancellation, read-only Hardcover verification, ComicsBox editorial diagnostics and regression lookups.
-- Known limitations: external source availability (including HTTP 202/429), editorial fields remain read-only, manga data may be series-level, and transient E-Ink ghosting was observed during a refresh. Other devices and release-asset installation are not yet verified.
+- Known limitations: external source availability (including HTTP 202/429), editorial fields remain read-only, manga data may be series-level, and transient E-Ink ghosting was observed during a refresh. Other devices are not yet verified; v1.4.0 release-asset installation was subsequently verified on the test Kindle.
 
 ## v1.4.0-beta.2 — Testing channel (2026-12-21)
 - Request consent before enabling Wi-Fi for online search and explicit Hardcover verification; cancelling an update keeps the existing result visible. Batch confirmation also discloses that Wi-Fi may be enabled.

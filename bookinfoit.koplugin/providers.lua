@@ -988,14 +988,14 @@ function M.lookup(book,fetch,json)
             end
         end
         local function comicsLimited(body,err)
-            return comics and (tostring(err):match("429") or tostring(err):match("403") or (type(body)=="string" and (body:find("cf%-chl%-") or body:find("/cdn%-cgi/challenge%-platform"))))
+            return comics and (tostring(err):match("429") or tostring(err):match("403") or tostring(err):match("202") or tostring(err):find("verifica anti-bot",1,true) or tostring(err):find("ComicsBox: pausa",1,true) or (type(body)=="string" and (body:find("cf%-chl%-") or body:find("/cdn%-cgi/challenge%-platform"))))
         end
-        if comicsLimited(s,e) then comics_blocked=true;return nil,"ComicsBox: richiesta limitata (429/403 o verifica anti-bot)" end
+        if comicsLimited(s,e) then comics_blocked=true;return nil,"ComicsBox: richiesta limitata (202/429/403 o verifica anti-bot)" end
         if s and s:find("Connessione MySQL fallita",1,true) then s,e=nil,"errore database ComicsBox" end
         if not s and url:match("^https://www%.comicsbox%.it/") then
             local alternate=(url:gsub("^https://www%.","https://"))
             s,e=fetch(alternate);comicTrace(alternate,s,e)
-            if comicsLimited(s,e) then comics_blocked=true;return nil,"ComicsBox: richiesta limitata (429/403 o verifica anti-bot)" end
+            if comicsLimited(s,e) then comics_blocked=true;return nil,"ComicsBox: richiesta limitata (202/429/403 o verifica anti-bot)" end
             if s and s:find("Connessione MySQL fallita",1,true) then s,e=nil,"errore database ComicsBox" end
         end
         if not s then return nil,e end; return s
@@ -1116,7 +1116,12 @@ function M.lookup(book,fetch,json)
         if manual then
             local pp,uu=attempt(manual); if pp then return pp,uu end
         else
-            local cached=label=="ComicsBox" and book.cached_description_url or book.cached_rating_url
+            local cached
+            if label=="ComicsBox" then
+                cached=M.comicsURL(book.cached_comic_identity_url) or M.comicsURL(book.cached_description_url)
+            else
+                cached=book.cached_rating_url
+            end
             local valid=validator(cached)
             if valid then local pp,uu=attempt(valid);if pp then return pp,uu end end
             if book.native_rating_search and label~="ComicsBox" then
@@ -1249,6 +1254,16 @@ function M.lookup(book,fetch,json)
             else good(); if not p then round() end end
             if p then result.rating,result.count,result.rating_source,result.rating_url=p.rating,p.count,label,u end
         end
+        if book.direct_search and not book.anime_url and result.comic_identity_url and publisherURL(book.cached_description_url) then
+            local source=publisherURL(book.cached_description_url)
+            local u=book.cached_description_url
+            local html,err=get(u)
+            local p=html and publisherSynopsis(html,source,result.display_title or search_title,result.author or book.author,json)
+            if p then
+                result.description,result.description_source,result.description_url=p.description,source..(source=="BAO Publishing" and " (raccolta)" or ""),u
+            end
+            result.notes[#result.notes+1]=source..": URL editoriale già verificato, "..(p and "sinossi riconfermata" or tostring(err or "sinossi non riconosciuta"))
+        end
         if book.direct_search and result.description_source=="ComicsBox (prima storia)" and norm(result.display_title or search_title)==norm("Bone - L'integrale") and has(norm(result.author or ""),norm("Jeff Smith")) then
             local u="https://baopublishing.it/prodotti/bone-lintegrale/"
             local html,err=get(u);local p=html and publisherSynopsis(html,"BAO Publishing",result.display_title or search_title,"Jeff Smith",json)
@@ -1277,7 +1292,16 @@ function M.lookup(book,fetch,json)
             end
             if manual_qlibri then attempt(manual_qlibri)
             else
-                local cached=book.cached_qlibri_url
+                -- Previously verified pages are faster than a search-engine query.
+                -- Re-run the normal identity parser: a cached URL is not proof.
+                local function cachedPage(u)
+                    if type(u)~="string" or not allowed(u,source[2]) then return end
+                    if source[1]=="QLibri" and not u:match("/narrativa%-[%w%-]+/[%w%-]+/[%w%%%-_]+/?$") then return end
+                    if u:find("/forum/",1,true) or u:find("/tag/",1,true) then return end
+                    return u
+                end
+                local cached=cachedPage(book.cached_qlibri_url) or cachedPage(book.cached_rating_url) or cachedPage(book.cached_description_url)
+                if cached then attempt(cached) end
                 if source[1]=="QLibri" and book.direct_search and not cached and not book.comic and not book.manga and (book.author or "")~="" then
                     local slug=trim(norm(search_title)):gsub("[^%w%s%-]",""):gsub("%s+","-")
                     if slug~="" and #slug<100 then
@@ -1287,7 +1311,8 @@ function M.lookup(book,fetch,json)
                         end
                     end
                 end
-                if source[1]=="QLibri" and type(cached)=="string" and allowed(cached,"qlibri.it") and cached:match("/narrativa%-[%w%-]+/[%w%-]+/[%w%%%-_]+/?$") then attempt(cached) end
+                local second=cachedPage(book.cached_description_url)
+                if second and not (result.rating and (result.description or fallback)) then attempt(second) end
                 if not (result.rating and (result.description or fallback)) then
                     local search
                     search,err=get("https://html.duckduckgo.com/html/?q="..M.encode("site:"..source[2].." "..query).."&kl=it-it")
@@ -1302,6 +1327,15 @@ function M.lookup(book,fetch,json)
             result.notes[#result.notes+1]=source[1]..": "..(found and "pagina trovata" or (err and tostring(err) or "nessuna corrispondenza")).." ("..#urls.." schede controllate)."
             if result.rating and (result.description or fallback) then break end
         end
+    end
+    if not manual_qlibri and not manual_publisher and not book.comic and not book.manga
+        and not (result.description or fallback) and publisherURL(book.cached_description_url) then
+        local u=book.cached_description_url
+        local label=publisherURL(u)
+        local html,err=get(u)
+        local p=html and publisherSynopsis(html,label,search_title,book.author,json)
+        if p then fallback={p.description,label,u} end
+        result.notes[#result.notes+1]=label..": URL editoriale già verificato, "..(p and "sinossi riconfermata" or tostring(err or "scheda non riconosciuta"))
     end
     -- Direct publisher catalogue candidate by ISBN (Bompiani's documented URL format).
     -- A guessed slug is never trusted without title/author verification on the page.
