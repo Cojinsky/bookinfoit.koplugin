@@ -1,10 +1,10 @@
 # BookInfo IT for KOReader
 
-**Current public build: v1.4.0-beta.2 — experimental / prerelease.**
+**Current public build: v1.4.0 — stable (validated on the tested device).**
 
 BookInfo IT is a KOReader plugin for retrieving book, manga and comic metadata, Italian synopses and public ratings. It works with local files and offers optional Bookshelf integration.
 
-> Beta.1 was tested on a Kindle Oasis 10th generation with Bookshelf 6.9.0, including Storefront branch tracking and six online lookup cases. Beta.2 passes local simulated checks; its new behaviors still require on-device validation. Do not treat it as a stable release.
+> v1.4.0 promotes Beta.2 without functional changes. Nine on-device test scenarios passed on a Kindle Oasis 10th generation with Bookshelf 6.9.0, covering Storefront branch updates, Wi-Fi consent and cancellation, read-only Hardcover verification, and book/manga/comic lookups. Other devices and all source combinations are not yet verified.
 
 ## English
 
@@ -30,7 +30,7 @@ BookInfo IT is a KOReader plugin for retrieving book, manga and comic metadata, 
 5. For optional Bookshelf tokens, use the separate [patch](patches/2-bookinfoit-tokens.lua) in `koreader/patches/`. It is not automatically installed by the Storefront plugin archive. Restart KOReader after adding it.
 
 ### Storefront
-The `main` branch is the beta testing channel. For an existing installation tracked by Storefront, refresh the Updates tab, re-pull the tracked branch and restart KOReader. Branch tracking was tested with Beta.1 on a Kindle Oasis. Release asset installation is a separate path and has not been verified. No unofficial updater is bundled.
+The `main` branch currently contains v1.4.0. For an existing installation tracked by Storefront, refresh the Updates tab, re-pull the tracked branch and restart KOReader. Branch tracking was tested with Beta.1 and Beta.2 on a Kindle Oasis. Release asset installation is a separate path and has not been verified. No unofficial updater is bundled.
 
 ### Privacy and limits
 Online queries may send book title, author, ISBN and requested source URLs to the selected catalog/search service. The plugin does not upload the book itself, the full library, annotations, private ratings or reading progress. Search results and settings stay on the device. An optional Hardcover token is entered locally and used only to authenticate read-only API requests to Hardcover. Never commit your token, cache, settings or Kindle backup to this repository.
@@ -48,7 +48,7 @@ BookInfo IT cerca **voti pubblici, trama in italiano, titolo e autore verificati
 - Quando la release sarà pubblicata, estrai `bookinfoit.koplugin.zip` in `koreader/plugins/`; non cancellare impostazioni, libri o cache. Riavvia KOReader.
 - Per Bookshelf, la [patch opzionale](patches/2-bookinfoit-tokens.lua) va copiata separatamente in `koreader/patches/`. Bookshelf non è incluso.
 - È richiesto `curl` con verifica TLS dei certificati e del nome host. Il plugin non disattiva la verifica TLS; se manca curl, le ricerche online non vengono effettuate.
-- Storefront: per un'installazione che traccia il branch `main`, apri Aggiornamenti, riesegui il pull dal branch e riavvia KOReader. Il pull della Beta.1 è stato collaudato su Kindle Oasis. L'installazione via asset di release resta da verificare.
+- Storefront: per un'installazione che traccia il branch `main`, apri Aggiornamenti, riesegui il pull dal branch e riavvia KOReader. Il pull della Beta.1 e della Beta.2 è stato collaudato su Kindle Oasis. L'installazione via asset di release resta da verificare.
 - Se il Wi-Fi è disattivato, la nuova ricerca e la verifica esplicita di Hardcover chiedono conferma prima della connessione. La consultazione della cache e dei metadati locali non richiede rete.
 
 ### Fonti e limiti
@@ -57,7 +57,7 @@ AnimeClick (serie manga), ComicsBox (albo), QLibri e altri siti editoriali, Open
 Le richieste online inviano alle fonti i dati bibliografici necessari, non i libri né i dati di lettura personali. Cache e opzioni rimangono in locale. Non caricare mai impostazioni, backup, token o altri dati personali su GitHub.
 
 ### Collaudo
-97 gruppi di controlli simulati superati (regressioni precedenti, trasporto HTTPS e nuove verifiche). Due suite sintetiche pubbliche sono incluse in `tests/`. Le ricerche online e l'aggiornamento tramite branch Storefront sono stati verificati sulla Beta.1; i cambiamenti della Beta.2 vanno ancora verificati sul dispositivo.
+97 gruppi di controlli simulati superati (regressioni precedenti, trasporto HTTPS e nuove verifiche). Due suite sintetiche pubbliche sono incluse in `tests/`. La 1.4.0 conserva le funzionalità della Beta.2, collaudate su Kindle Oasis 10ª generazione con Bookshelf 6.9.0: 9 scenari superati (aggiornamento Storefront, consenso e annullamento Wi-Fi, verifica Hardcover in sola lettura, dati editoriali e regressioni di libri, manga e fumetti). Goodreads/DuckDuckGo e Google Libri possono restare indisponibili; i dati editoriali sono in sola lettura. Non sono stati verificati tutti i dispositivi o tutte le combinazioni di fonti.
 
 ## License / Licenza
 Original BookInfo IT code and its optional integration patch: **GPL-3.0-only**, see [LICENSE](LICENSE). KOReader and optional third-party plugins are separate projects and retain their own licenses. They are not bundled. External service names are used to identify data sources; this is an independent plugin, not affiliated with them.
