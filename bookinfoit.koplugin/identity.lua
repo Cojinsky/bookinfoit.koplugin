@@ -41,6 +41,24 @@ function M.normalize(file,title,author,xml,P)
                 if clean~=normalized and trim(t):lower()==trim(clean):lower() then
                     return normalized,a,'Identità fumetto: dati editoriali recuperati dal nome originale, coerenti con il titolo dei metadati; scheda da verificare.'
                 end
+                -- ComicInfo/KOReader often exposes just the episode title.
+                -- A structured filename can supply the missing series and
+                -- issue, but only when that episode matches exactly (ignoring
+                -- case and whitespace) and ComicInfo does not contradict it.
+                local series,issue,episode=P.comicIssue(clean)
+                local function same(x,y) return trim(x):lower()==trim(y):lower() end
+                if series and issue and episode and episode~='' and clean:match('%s+#%s*%d+%s*|%s*%S')
+                    and same(t,episode) then
+                    local xmlseries,xmlnumber,xmltitle=trim(xml.series),trim(xml.number),trim(xml.title)
+                    local conflict=(xmlseries~='' and not same(xmlseries,series))
+                        or (xmlnumber~='' and (not xmlnumber:match('^%d+$') or tonumber(xmlnumber)~=issue))
+                        or (xmltitle~='' and not same(xmltitle,episode) and not same(xmltitle,clean)
+                            and not same(xmltitle,normalized) and not same(xmltitle,stem))
+                    if conflict then
+                        return t,a,'Identità fumetto: nome file e ComicInfo non concordano; mantenuto il titolo dei metadati.'
+                    end
+                    return normalized,a,'Identità fumetto: collana e numero recuperati dal nome file; sottotitolo coerente con i metadati; scheda da verificare.'
+                end
             end
         end
         return t,a
