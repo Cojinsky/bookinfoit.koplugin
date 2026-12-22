@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.4.2-beta.4 — Development (2026-12-22)
+- Recover identity from a prefixed structured filename only when a single leading ø/Ø explains the series mismatch and the exact local subtitle, ComicInfo title/series/number and parent folder corroborate the candidate. Keep legitimate series initials, explicit queries, files, metadata and caches unchanged. Remote issue verification remains mandatory.
+- Beta.3 device testing found this real filename anomaly. Seven bundled synthetic suites passed (40 groups, 6 new); Beta.4 device test pending.
+
 ## v1.4.2-beta.3 — Development (2026-12-22)
 - Recover verified search candidates from structured comic filenames when local metadata contains only the episode subtitle; respect contradictory ComicInfo fields. General rule applies to all supported structured comic filenames.
 - No changes to manual overrides, source verification, metadata writes, per-file cache, manga cache or Bookshelf integration.
