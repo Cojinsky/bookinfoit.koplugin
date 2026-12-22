@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.2-beta.6 — Development (2026-12-22)
+- Follow exact issue links from the live Collezionismo Fumetti series layout; verify detail heading, historical breadcrumb, publication date, publisher and page fields. No hardcoded issue IDs.
+- Add date-only independent Losi Arnaldo archive fallback, precise title/link diagnostics and INDUCKS verification page recognition with per-source cooldown.
+- No fabricated story list, ratings or plot. Preserve all verified per-file data and offline behavior. The #119 live issue confirms May 1990, Walt Disney Company Italia, and 292 pages; story index and Kindle testing remain pending.
+- Nine test suites passed (58 groups, eight new). Stable unchanged.
+
 ## v1.4.2-beta.5 — Development (2026-12-22)
 - Normalize Disney structured archive names without changing files or using scan credits as authors.
 - Dedicated historical Paperino Mese #98–170 catalogue lookup: experimental INDUCKS issue lookup, exact numbered Collezionismo Fumetti bibliography, historical alias verification, fail closed on ambiguity or disagreement. No generic book search for this route.

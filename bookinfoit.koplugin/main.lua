@@ -28,6 +28,7 @@ local POST=dofile(dir.."public_post.lua")
 local W=dofile(dir.."wikidata.lua")
 local F=dofile(dir.."folders.lua")
 local R=dofile(dir.."request_cache.lua")
+local Ant=dofile(dir.."anthology.lua")
 local BookInfoIT=WidgetContainer:extend{ name="bookinfoit", is_doc_only=false }
 local function message(s) UIManager:show(InfoMessage:new{text=s}) end
 -- Ask before handing a disconnected device to KOReader's network manager.
@@ -546,7 +547,7 @@ function BookInfoIT:show(file,r,refresh)
         {{text="Fonti e diagnostica",callback=function() self:diagnostics(r,file) end},{text="Verifica Hardcover",callback=function() self:checkHardcover(file,r) end}},
         {{text="Chiudi",callback=close}}
     }
-    local title="Voto e trama (IT) · 1.4.2 Beta.5"
+    local title="Voto e trama (IT) · 1.4.2 Beta.6"
     local ok,view=pcall(NV.new,file,r,buttons,self.ui,V,title)
     dlg=ok and view or TextViewer:new{title=title,text=table.concat(lines,"\n"),buttons_table=buttons}
     if not ok then logger.warn("BookInfo IT native view:",view) end
@@ -627,7 +628,7 @@ function BookInfoIT:perform(file,book)
         if rs and self.rating_limited[rs] and os.time()-self.rating_limited[rs]<300 then
             return nil,rs..": pausa di 5 minuti ("..(self.rating_limited_reason[rs] or "limite di accesso")..")"
         end
-        local anthology_site=u:match("^https://inducks%.org/") and "INDUCKS" or u:match("^https://www%.collezionismofumetti%.com/") and "Collezionismo Fumetti"
+        local anthology_site=u:match("^https://inducks%.org/") and "INDUCKS" or u:match("^https://www%.collezionismofumetti%.com/") and "Collezionismo Fumetti" or u:match("^https://www%.losiarnaldo%.com/") and "Archivio Losi Arnaldo"
         self.anthology_limited=self.anthology_limited or {}
         if anthology_site and self.anthology_limited[anthology_site] and os.time()-self.anthology_limited[anthology_site]<300 then
             return nil,anthology_site..": pausa dopo limite di accesso"
@@ -635,9 +636,10 @@ function BookInfoIT:perform(file,book)
         local body,err=rawfetch(u)
         if anthology_site then
             local code=tostring(err):match("^HTTP (%d+)$")
-            if code=="429" or code=="403" or code=="202" or (type(body)=="string" and (body:find("cf-chl-",1,true) or body:find("challenge-platform",1,true))) then
+            local challenge=Ant.challenge(body)
+            if code=="429" or code=="403" or code=="202" or challenge then
                 self.anthology_limited[anthology_site]=os.time()
-                return nil,code and ("HTTP "..code) or "verifica anti-bot"
+                return nil,challenge or ("HTTP "..code)
             end
         end
         if cb then

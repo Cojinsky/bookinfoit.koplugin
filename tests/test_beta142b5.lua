@@ -36,7 +36,7 @@ local ind=A.inducksURL(119)
 local row=function(num,month,pages) return '<table><tr><td>NUMERO</td><td>'..num..'</td><td>DATA</td><td>'..month..'</td><td>PREZZO DI COPERTINA</td><td> L. 3800 </td><td>DIMENSIONI</td><td> </td><td>PAGINE</td><td>'..pages..'</td></tr></table>' end
 local html='<h3>SUPER ALMANACCO PAPERINO&nbsp;PAPERINO MESE</h3><div>FUMETTI ITALIANI DOPOGUERRA <a>Disney</a> SUPER ALMANACCO PAPERINO</div>'..row(118,"Aprile 1990",999)..row(119,"Maggio 1990",292)..row(120,"Giugno 1990",111)
 local ed,err=A.collezionismo(P,html,q)
-assert(ed,err);eq(ed.date,"1990-05");eq(ed.pages,292);eq(ed.publisher,"Disney")
+assert(ed,err);eq(ed.date,"1990-05");eq(ed.pages,292);eq(ed.publisher,nil)
 assert(not A.collezionismo(P,html:gsub("Maggio 1990","Maggio 1991"),q))
 assert(not A.collezionismo(P,html:gsub("Maggio 1990","Giugno 1990"),q))
 assert(not A.collezionismo(P,html:gsub("119","120"),q))
@@ -52,14 +52,14 @@ assert(not A.inducks(P,"<script>"..sample.."</script>",q))
 local e,unknown=A.inducks(P,sample:gsub("<th>Titolo</th>","<th>Altro</th>"),q)
 assert(e);eq(#unknown,0)
 print("PASS: experimental INDUCKS parser requires exact issue/date, explicitly labelled table and story rows; cover, unrelated links, unknown markup excluded")
-local function query(title,fixtures)
+local function query(title,fixtures,expectedCalls)
     local urls={}
     local r=P.lookup({title=title,author="",comic=true},function(u)
         urls[#urls+1]=u
         if fixtures[u] then return fixtures[u] end
         return nil,"HTTP 404"
     end,function() error("unexpected JSON") end)
-    eq(#urls,2);eq(urls[1],ind);eq(urls[2],cat)
+    eq(#urls,expectedCalls or 2);eq(urls[1],ind);eq(urls[2],cat)
     eq(r.rating,nil);eq(r.description,nil);eq(r.author,"")
     return r
 end
@@ -73,7 +73,7 @@ local fallback=query(t,{[cat]=html})
 assert(V.anthologyVerified(fallback));eq(fallback.anthology_index,nil);has(V.anthologyIndex(fallback),"non verificato")
 local primary=query(t,{[ind]=sample})
 assert(V.anthologyVerified(primary));eq(primary.anthology_edition.publisher,nil);eq(primary.anthology_source,"INDUCKS")
-local fail=query(t,{})
+local fail=query(t,{},3)
 assert(not V.anthologyVerified(fail));eq(fail.display_title,nil);eq(V.editorial(fail),nil)
 local conflict=query("Paperino Mese # 119",{[cat]=html,[ind]=sample:gsub("1990%-05","1990-06")})
 assert(not V.anthologyVerified(conflict));eq(conflict.anthology_index,nil)
@@ -118,5 +118,5 @@ connected=true;instance:open(file);eq(displayed,2);eq(searches,0)
 print("PASS: real perform saves verified partial anthology, skips book enrichment, reopens offline and online without any new request")
 fixtures={}
 local refreshed=instance:perform(file,book());assert(V.anthologyVerified(refreshed));eq(refreshed.display_title,saved.display_title);eq(refreshed.anthology_identity_url,saved.anthology_identity_url);eq(refreshed.anthology_edition.date,"1990-05");eq(#refreshed.anthology_index,2)
-eq(refreshed.description,nil);eq(getcalls,4)
+eq(refreshed.description,nil);eq(getcalls,5)
 print("PASS: same-query failed refresh preserves whole verified cache including scalar source/title and index")
