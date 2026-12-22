@@ -55,6 +55,25 @@ function M.normalize(file,title,author,xml,P)
                         or (xmltitle~='' and not same(xmltitle,episode) and not same(xmltitle,clean)
                             and not same(xmltitle,normalized) and not same(xmltitle,stem))
                     if conflict then
+                        -- A leading ø/Ø was observed on a real structured CBZ
+                        -- filename. It can also be a meaningful series letter:
+                        -- never strip it globally. Recover only if the rest of
+                        -- the series, the issue, the exact subtitle AND the
+                        -- parent folder independently agree with ComicInfo.
+                        local marker=series:sub(1,2)
+                        local parent=file:match('/([^/]+)/[^/]+$')
+                        if (marker=='ø' or marker=='Ø') and parent
+                            and xmlseries~='' and same(parent,xmlseries)
+                            and same(series:sub(3),xmlseries)
+                            and xmlnumber:match('^%d+$') and tonumber(xmlnumber)==issue
+                            and xmltitle~='' and same(xmltitle,episode)
+                            and normalized:sub(1,2)==marker then
+                            local corrected=trim(normalized:sub(3))
+                            local cs,cn,ce=P.comicIssue(P.cleanComicTitle(corrected))
+                            if cs and same(cs,xmlseries) and cn==issue and same(ce,episode) then
+                                return corrected,a,'Identità fumetto: prefisso iniziale ø/Ø ignorato nella sola ricerca; collana, numero, titolo e cartella concordano con ComicInfo; scheda da verificare.'
+                            end
+                        end
                         return t,a,'Identità fumetto: nome file e ComicInfo non concordano; mantenuto il titolo dei metadati.'
                     end
                     return normalized,a,'Identità fumetto: collana e numero recuperati dal nome file; sottotitolo coerente con i metadati; scheda da verificare.'
