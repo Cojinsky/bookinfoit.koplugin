@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.2-beta.5 — Development (2026-12-22)
+- Normalize Disney structured archive names without changing files or using scan credits as authors.
+- Dedicated historical Paperino Mese #98–170 catalogue lookup: experimental INDUCKS issue lookup, exact numbered Collezionismo Fumetti bibliography, historical alias verification, fail closed on ambiguity or disagreement. No generic book search for this route.
+- Separate read-only edition and story index from synopsis and rating. Persist a verified partial anthology per file, preserve verified same-query cache on failed refresh, do not automatically request network on reopen.
+- Eight synthetic suites passed (50 test groups, 10 new); live HTML and device testing remain pending for the new providers. Stable branch unchanged.
+
 ## v1.4.2-beta.4 — Development (2026-12-22)
 - Recover identity from a prefixed structured filename only when a single leading ø/Ø explains the series mismatch and the exact local subtitle, ComicInfo title/series/number and parent folder corroborate the candidate. Keep legitimate series initials, explicit queries, files, metadata and caches unchanged. Remote issue verification remains mandatory.
 - Beta.3 device testing found this real filename anomaly. Seven bundled synthetic suites passed (40 groups, 6 new); Beta.4 device test pending.

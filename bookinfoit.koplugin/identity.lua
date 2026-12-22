@@ -30,6 +30,15 @@ function M.normalize(file,title,author,xml,P)
             local stem=(file:match('[^/]+$') or file):gsub('%.[^%.]+$','')
             local normalized,note=P.comicFilename(stem)
             if note then
+                -- Historical Disney archive names contain no episode subtitle.
+                -- Do not use the filename's issue if embedded identity conflicts.
+                if normalized:find("(Disney Italia)",1,true) then
+                    local series,issue=P.comicIssue(P.cleanComicTitle(normalized))
+                    local xs,xn=trim(xml.series),trim(xml.number)
+                    if (xs~="" and key(xs)~=key(series)) or (xn~="" and (not xn:match("^%d+$") or tonumber(xn)~=issue)) then
+                        return t,a,"Identità fumetto: nome file e ComicInfo non concordano; mantenuto il titolo dei metadati."
+                    end
+                end
                 if t=='' or key(t)==key(stem) or key(t)==key((file:match('[^/]+$') or file)) then
                     return normalized,a,note
                 end

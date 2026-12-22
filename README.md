@@ -1,6 +1,6 @@
 # BookInfo IT for KOReader
 
-**Development build: v1.4.2-beta.4 — testing only. Stable release: v1.4.1.**
+**Development build: v1.4.2-beta.5 — testing only. Stable release: v1.4.1.**
 
 BookInfo IT is a KOReader plugin for retrieving book, manga and comic metadata, Italian synopses and public ratings. It works with local files and offers optional Bookshelf integration.
 
@@ -32,9 +32,15 @@ BookInfo IT is a KOReader plugin for retrieving book, manga and comic metadata, 
 ### Storefront
 The `main` branch contains stable v1.4.1. The `develop` branch is for testing builds; select it in Storefront branch tracking, pull and restart KOReader. To use the stable version, select the stable release in Storefront Versions, install it, and restart KOReader. Branch updates and installation of the earlier v1.4.0 release were verified on the test Kindle. No unofficial updater is bundled.
 
+### Changes in v1.4.2-beta.5
+- Normalize structured Disney archive names only when issue number, publisher, valid year/month and a known scan marker agree with the filename pattern; scan credits are never authors.
+- Dedicated historical Paperino Mese / Super Almanacco Paperino alias for issues #98–170 (Disney Italia run). Look up INDUCKS experimentally and the indexed [Collezionismo Fumetti catalogue](https://www.collezionismofumetti.com/fumetti.php?idx=26055&l=P); verify exact issue and publication month/year, reject conflicting sources, and show only independently verified bibliographic fields and explicitly recognized story titles. A story index is NOT a synopsis or public rating. The [GCD series record](https://www.comics.org/series/2578/) documents the historical numbering/title.
+- Separate local verified anthology cache; failed refresh preserves the same verified entry, cached reopening requires no Wi-Fi, metadata writes are still opt-in. The dedicated path does not query generic book/rating providers or use manual plot/rating URLs for this anthology. Other titles continue through existing providers.
+- The new source parsers were tested against synthetic fixtures based on indexed catalogue facts; the live HTML and device integration still need confirmation. 50 groups across eight public test suites passed, including 10 new groups. Other Disney publication-specific lookups are not yet implemented.
+
 ### Changes in v1.4.2-beta.4
 - Handle a single leading ø/Ø on a recognized structured comic filename only in the search identity and only when ComicInfo's exact title, series and issue number, plus the parent folder, all agree. Keep the original file and metadata unchanged, and do not strip a legitimate initial letter from a series name.
-- Device test of Beta.3 identified this previously untested filename anomaly. All seven bundled synthetic suites now pass (40 groups, 6 new); live device verification of Beta.4 is pending.
+- Device test of Beta.3 identified this previously untested filename anomaly. All seven bundled synthetic suites now pass (40 groups, 6 new); Beta.4 device testing then confirmed the corrected third Nick Raider issue and offline reopening of the three verified plots.
 
 ### Changes in v1.4.2-beta.3
 - Recover series, issue and applicable edition hints from recognized structured local comic filenames when the metadata title is just the exact episode subtitle. Conflicting ComicInfo identity prevents this recovery. No series-specific alias, fuzzy matching, automatic metadata write, or new online source.
@@ -76,9 +82,15 @@ BookInfo IT cerca **voti pubblici, trama in italiano, titolo e autore verificati
 - Storefront: `main` contiene la stabile v1.4.1; `develop` è destinato alle beta: selezionalo in Storefront, esegui il pull e riavvia KOReader. Per usare la stabile, seleziona la release stabile in Versioni, installala e riavvia KOReader. L'aggiornamento da branch e l'installazione della precedente release v1.4.0 sono stati verificati sul Kindle di prova.
 - Se il Wi-Fi è disattivato, la nuova ricerca e la verifica esplicita di Hardcover chiedono conferma prima della connessione. La consultazione della cache e dei metadati locali non richiede rete.
 
+### Novità della 1.4.2 Beta.5
+- Riconoscimento dei filename Disney strutturati: collana, numero, editore e mese/anno di ricerca; sigla tecnica e crediti scansione esclusi. Il filename non viene modificato.
+- Percorso dedicato per Paperino Mese / Super Almanacco Paperino, numeri #98–170 della collana storica. INDUCKS sperimentale e Collezionismo Fumetti: verifica del numero e della data; conflitti tra cataloghi rifiutati.
+- Dati editoriali e indice delle storie distinti dalla trama: nessuna trama, autore o voto inventato da una storia singola. Titoli riconosciuti solo se verificabili; indice potenzialmente parziale. Cache offline separata e conservazione dei dati verificati al fallimento di un aggiornamento. Per questo percorso non si usano fonti generiche o link manuali di trama/voto.
+- 50 gruppi in 8 suite sintetiche, 10 nuovi. L'HTML dal vivo delle fonti aggiunte e il funzionamento sul Kindle devono ancora essere collaudati; altre collane Disney possono avere bisogno di adattatori dedicati.
+
 ### Novità della 1.4.2 Beta.4
 - Ignora un singolo prefisso ø/Ø nel nome strutturato del fumetto esclusivamente nell'identità della ricerca e solo se titolo, collana, numero in ComicInfo e cartella coincidono. Non modifica il file, i metadati o la cache; preserva una Ø legittima nella collana.
-- Il collaudo su Kindle della Beta.3 ha rilevato questa anomalia del nome file. Tutte le sette suite simulate superate (40 gruppi, di cui 6 nuovi); collaudo della Beta.4 sul Kindle ancora da eseguire.
+- Il collaudo su Kindle della Beta.3 ha rilevato questa anomalia del nome file. Tutte le sette suite simulate superate (40 gruppi, di cui 6 nuovi); il successivo collaudo sul Kindle ha confermato il terzo Nick Raider e la consultazione offline.
 
 ### Novità della 1.4.2 Beta.3
 - Recupera collana, numero ed eventuali dati editoriali dal nome strutturato del file se il titolo locale coincide esattamente con il sottotitolo dell'albo (senza distinzione tra maiuscole e minuscole e spazi multipli). Eventuali incongruenze in ComicInfo impediscono il recupero. Nessuna eccezione specifica per una collana, corrispondenza approssimativa, scrittura automatica dei metadati o nuova fonte online.

@@ -32,7 +32,7 @@ function M.new()
         if not curl then return nil,"curl con verifica TLS non disponibile" end
         local cmd=quote(curl).." -q -sS --connect-timeout 5 --max-time "..math.min(9,remaining)
             .." --max-filesize "..max_body.." -L --max-redirs 2 --proto '=https' --proto-redir '=https'"
-            .." -H 'Accept-Language: it-IT,it;q=0.9' -H 'User-Agent: BookInfoIT/1.4.2-beta.4 (KOReader)'"
+            .." -H 'Accept-Language: it-IT,it;q=0.9' -H 'User-Agent: BookInfoIT/1.4.2-beta.5 (KOReader)'"
             ..(ca and " --cacert "..quote(ca) or "")
             .." -w "..quote("\\nBIIT_HTTP:%{http_code}").." "..quote(url)
             .." 2>/dev/null; rc=$?; printf '\\nBIIT_EXIT:%s' \"$rc\""
