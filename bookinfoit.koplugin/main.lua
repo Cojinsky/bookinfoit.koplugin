@@ -532,7 +532,7 @@ function BookInfoIT:show(file,r,refresh)
         {{text="Fonti e diagnostica",callback=function() self:diagnostics(r,file) end},{text="Verifica Hardcover",callback=function() self:checkHardcover(file,r) end}},
         {{text="Chiudi",callback=close}}
     }
-    local title="Voto e trama (IT) · 1.4.2 Beta.2"
+    local title="Voto e trama (IT) · 1.4.2 Beta.3"
     local ok,view=pcall(NV.new,file,r,buttons,self.ui,V,title)
     dlg=ok and view or TextViewer:new{title=title,text=table.concat(lines,"\n"),buttons_table=buttons}
     if not ok then logger.warn("BookInfo IT native view:",view) end

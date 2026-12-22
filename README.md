@@ -1,6 +1,6 @@
 # BookInfo IT for KOReader
 
-**Development build: v1.4.2-beta.2 — testing only. Stable release: v1.4.1.**
+**Development build: v1.4.2-beta.3 — testing only. Stable release: v1.4.1.**
 
 BookInfo IT is a KOReader plugin for retrieving book, manga and comic metadata, Italian synopses and public ratings. It works with local files and offers optional Bookshelf integration.
 
@@ -31,6 +31,11 @@ BookInfo IT is a KOReader plugin for retrieving book, manga and comic metadata, 
 
 ### Storefront
 The `main` branch contains stable v1.4.1. The `develop` branch is for testing builds; select it in Storefront branch tracking, pull and restart KOReader. To use the stable version, select the stable release in Storefront Versions, install it, and restart KOReader. Branch updates and installation of the earlier v1.4.0 release were verified on the test Kindle. No unofficial updater is bundled.
+
+### Changes in v1.4.2-beta.3
+- Recover series, issue and applicable edition hints from recognized structured local comic filenames when the metadata title is just the exact episode subtitle. Conflicting ComicInfo identity prevents this recovery. No series-specific alias, fuzzy matching, automatic metadata write, or new online source.
+- Existing manual queries, per-file comic cache and shared manga cache are preserved. Previously failed automatic searches can be retried explicitly.
+- All six bundled synthetic suites passed (34 test groups, including 9 new groups). A fresh device test is still required.
 
 ### Changes in v1.4.2-beta.2
 - Consistent EDITORE, DATA and FONTE labels, each followed by a bullet. FONTE identifies the verified editorial data source; read-only behavior is unchanged and remains explicit in diagnostics. 114 simulated test groups passed; device visual validation pending.
@@ -67,6 +72,11 @@ BookInfo IT cerca **voti pubblici, trama in italiano, titolo e autore verificati
 - Storefront: `main` contiene la stabile v1.4.1; `develop` è destinato alle beta: selezionalo in Storefront, esegui il pull e riavvia KOReader. Per usare la stabile, seleziona la release stabile in Versioni, installala e riavvia KOReader. L'aggiornamento da branch e l'installazione della precedente release v1.4.0 sono stati verificati sul Kindle di prova.
 - Se il Wi-Fi è disattivato, la nuova ricerca e la verifica esplicita di Hardcover chiedono conferma prima della connessione. La consultazione della cache e dei metadati locali non richiede rete.
 
+### Novità della 1.4.2 Beta.3
+- Recupera collana, numero ed eventuali dati editoriali dal nome strutturato del file se il titolo locale coincide esattamente con il sottotitolo dell'albo (senza distinzione tra maiuscole e minuscole e spazi multipli). Eventuali incongruenze in ComicInfo impediscono il recupero. Nessuna eccezione specifica per una collana, corrispondenza approssimativa, scrittura automatica dei metadati o nuova fonte online.
+- Ricerche manuali, cache per albo e cache condivisa dei manga rimangono invariate. Le ricerche automatiche fallite possono essere riprovate esplicitamente.
+- Tutte le sei suite simulate incluse sono state eseguite con esito positivo (34 gruppi di test, di cui 9 nuovi). Collaudo della Beta.3 sul Kindle ancora da eseguire.
+
 ### Novità della 1.4.2 Beta.2
 - Etichette EDITORE, DATA e FONTE con separatore •. FONTE identifica il servizio da cui sono ricavati i dati editoriali verificati; i dati rimangono in sola lettura, come indicato nella diagnostica. 114 gruppi di test simulati superati; verifica grafica sul dispositivo ancora da eseguire.
 
@@ -89,7 +99,7 @@ AnimeClick (serie manga), ComicsBox (albo), QLibri e altri siti editoriali, Open
 Le richieste online inviano alle fonti i dati bibliografici necessari, non i libri né i dati di lettura personali. Cache e opzioni rimangono in locale. Non caricare mai impostazioni, backup, token o altri dati personali su GitHub.
 
 ### Collaudo
-111 gruppi di controlli simulati superati (regressioni precedenti, trasporto HTTPS e nuove verifiche). Quattro suite sintetiche pubbliche sono incluse in `tests/`. La 1.4.1 promuove la Beta.2 senza modifiche funzionali. Le prove su Kindle Oasis 10ª generazione con Bookshelf 6.9.0 hanno confermato il riutilizzo della cache, la ricerca automatica con filename strutturato, i dati editoriali verificati, il salvataggio dei metadati e la consultazione offline dell'albo verificato senza richiesta di connessione. Goodreads/DuckDuckGo e Google Libri possono restare indisponibili; i dati editoriali sono in sola lettura. Le verifiche su dispositivo riguardano le beta equivalenti; non sono stati verificati tutti i dispositivi o tutte le combinazioni di fonti.
+111 gruppi di controlli simulati superati (regressioni precedenti, trasporto HTTPS e nuove verifiche). La Beta.3 include sei suite sintetiche pubbliche in `tests/`. La 1.4.1 promuove la Beta.2 senza modifiche funzionali. Le prove su Kindle Oasis 10ª generazione con Bookshelf 6.9.0 hanno confermato il riutilizzo della cache, la ricerca automatica con filename strutturato, i dati editoriali verificati, il salvataggio dei metadati e la consultazione offline dell'albo verificato senza richiesta di connessione. Goodreads/DuckDuckGo e Google Libri possono restare indisponibili; i dati editoriali sono in sola lettura. Le verifiche su dispositivo riguardano le beta equivalenti; non sono stati verificati tutti i dispositivi o tutte le combinazioni di fonti.
 
 ## License / Licenza
 Original BookInfo IT code and its optional integration patch: **GPL-3.0-only**, see [LICENSE](LICENSE). KOReader and optional third-party plugins are separate projects and retain their own licenses. They are not bundled. External service names are used to identify data sources; this is an independent plugin, not affiliated with them.

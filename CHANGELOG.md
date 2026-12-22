@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.4.2-beta.3 — Development (2026-12-22)
+- Recover verified search candidates from structured comic filenames when local metadata contains only the episode subtitle; respect contradictory ComicInfo fields. General rule applies to all supported structured comic filenames.
+- No changes to manual overrides, source verification, metadata writes, per-file cache, manga cache or Bookshelf integration.
+- Six bundled suites passed: 34 simulated test groups (9 new). Fresh device validation pending.
+
 ## v1.4.2-beta.2 — Development (2026-12-21)
 - Use consistent EDITORE •, DATA • and FONTE • labels for verified editorial data; source name replaces the inline read-only wording. Data stays read-only and diagnostics retain that indication. 114 simulated test groups passed; visual device test pending.
 
