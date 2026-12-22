@@ -1,6 +1,6 @@
 # BookInfo IT for KOReader
 
-**Development build: v1.4.2-beta.5 — testing only. Stable release: v1.4.1.**
+**Development build: v1.4.2-beta.6 — testing only. Stable release: v1.4.1.**
 
 BookInfo IT is a KOReader plugin for retrieving book, manga and comic metadata, Italian synopses and public ratings. It works with local files and offers optional Bookshelf integration.
 
@@ -31,6 +31,12 @@ BookInfo IT is a KOReader plugin for retrieving book, manga and comic metadata, 
 
 ### Storefront
 The `main` branch contains stable v1.4.1. The `develop` branch is for testing builds; select it in Storefront branch tracking, pull and restart KOReader. To use the stable version, select the stable release in Storefront Versions, install it, and restart KOReader. Branch updates and installation of the earlier v1.4.0 release were verified on the test Kindle. No unofficial updater is bundled.
+
+### Changes in v1.4.2-beta.6
+- Correct the live Collezionismo Fumetti catalogue navigation: discover the exact numbered issue link on the series page, then verify the dedicated issue heading, historical group breadcrumb, date and explicitly labelled editorial fields. No hardcoded per-issue IDs. The live [Paperino Mese #119 record](https://www.collezionismofumetti.com/fumetti.php?idx=26108) confirms May 1990, Walt Disney Company Italia and 292 pages.
+- Detect non-usable INDUCKS Anubis/Cloudflare verification responses; observe a five-minute per-source access cooldown without attempting to bypass challenges. Diagnostics distinguish missing links, wrong headings and source access issues; report bounded actual received headings. The [Losi Arnaldo archive](https://www.losiarnaldo.com/arnaldo/fumetti/Disney/Paperino/Paperino_Mese.php) is a date-only fallback for exact issue captions when neither primary catalogue verifies the issue.
+- Keep story index separate, never treat a cover as a story, never invent a synopsis/rating or infer a publisher from a breadcrumb. The #119 source page has only a cover entry; its story index is not verified. INDUCKS parsing remains experimental pending usable live content.
+- 58 test groups in nine bundled suites passed (eight new). Minimized fixtures reproduce the observed Collezionismo Fumetti HTML structure; device Wi-Fi and offline persistence need fresh verification. Scope remains issues #98–170; previous caches, metadata and Stable branch unchanged.
 
 ### Changes in v1.4.2-beta.5
 - Normalize structured Disney archive names only when issue number, publisher, valid year/month and a known scan marker agree with the filename pattern; scan credits are never authors.
@@ -81,6 +87,12 @@ BookInfo IT cerca **voti pubblici, trama in italiano, titolo e autore verificati
 - È richiesto `curl` con verifica TLS dei certificati e del nome host. Il plugin non disattiva la verifica TLS; se manca curl, le ricerche online non vengono effettuate.
 - Storefront: `main` contiene la stabile v1.4.1; `develop` è destinato alle beta: selezionalo in Storefront, esegui il pull e riavvia KOReader. Per usare la stabile, seleziona la release stabile in Versioni, installala e riavvia KOReader. L'aggiornamento da branch e l'installazione della precedente release v1.4.0 sono stati verificati sul Kindle di prova.
 - Se il Wi-Fi è disattivato, la nuova ricerca e la verifica esplicita di Hardcover chiedono conferma prima della connessione. La consultazione della cache e dei metadati locali non richiede rete.
+
+### Novità della 1.4.2 Beta.6
+- Corregge la navigazione reale di Collezionismo Fumetti: trova il link numerico univoco nella collana e verifica intestazione, percorso della collana, data e campi editoriali espliciti della scheda dedicata. Per il n. 119 sono confermati maggio 1990, Walt Disney Company Italia e 292 pagine.
+- Diagnostica più precisa con intestazione ricevuta, esito di ricerca del link e gestione delle verifiche anti-bot INDUCKS (Anubis/Cloudflare), senza aggirarle. Pausa per fonte di cinque minuti dopo risposte non utilizzabili o limiti HTTP.
+- Archivio Losi Arnaldo come fallback per numero/data esatti, senza dedurre editore/pagine/indice. Niente trama o voto ricostruiti da singole storie; la scheda del n. 119 contiene solo la copertina nella sezione storie.
+- 58 gruppi di test in nove suite, otto nuovi. Fixture ridotte basate sulla struttura HTML reale di Collezionismo Fumetti; serve collaudo sul Kindle. Cache locale, dati personali, metadati e ramo Stable invariati. Ambito dedicato: Paperino Mese #98–170.
 
 ### Novità della 1.4.2 Beta.5
 - Riconoscimento dei filename Disney strutturati: collana, numero, editore e mese/anno di ricerca; sigla tecnica e crediti scansione esclusi. Il filename non viene modificato.

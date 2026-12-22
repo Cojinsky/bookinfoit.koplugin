@@ -14,8 +14,11 @@ function M.anthologyVerified(r)
     local y,m
     if type(d)=="string" then y,m=d:match("^(%d%d%d%d)%-(%d%d)$") end
     if not y or tonumber(y)<1988 or tonumber(y)>1994 or tonumber(m)<1 or tonumber(m)>12 then return false end
-    return (r.anthology_source=="Collezionismo Fumetti" and r.anthology_identity_url==catalog)
-        or (r.anthology_source=="INDUCKS" and inducksURL(r.anthology_identity_url,n))
+    local u=r.anthology_identity_url
+    local exactNumber=r.anthology_edition.issue_number==tonumber(n)
+    return (r.anthology_source=="Collezionismo Fumetti" and (u==catalog or (exactNumber and type(u)=="string" and u:match("^https://www%.collezionismofumetti%.com/fumetti%.php%?idx=%d+$"))))
+        or (r.anthology_source=="INDUCKS" and inducksURL(u,n))
+        or (r.anthology_source=="Archivio Losi Arnaldo" and exactNumber and u=="https://www.losiarnaldo.com/arnaldo/fumetti/Disney/Paperino/Paperino_Mese.php")
 end
 function M.plotText(r)
     if r.anthology then return "Albo antologico: nessuna trama complessiva verificata." end
