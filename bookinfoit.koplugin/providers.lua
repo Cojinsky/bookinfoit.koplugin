@@ -311,6 +311,7 @@ end
 -- Explicitly known spelling variant, not a generic fuzzy publisher match.
 local function comicPublisher(name)
     if norm(name)==norm("ACMEComics") then return "Acme Comics" end
+    if ({[" disney "]=true,[" disney italia "]=true,[" walt disney company italia "]=true})[norm(name)] then return "Disney Italia" end
     return name
 end
 function M.cleanComicTitle(title)
@@ -325,6 +326,7 @@ function M.cleanComicTitle(title)
     end)
     t=t:gsub("%s*%(([^()]*)%)", function(x)
         local a=comicPublisher(x):lower()
+        if a=="disney italia" then return " " end
         for _,marker in ipairs({"publishing","panini comics","bonelli","star comics","image comics","marvel comics","dc comics","acme comics","bao","edizioni"}) do
             if a:find(marker,1,true) then return " " end
         end
@@ -359,12 +361,13 @@ function M.comicFilename(title)
         end
     end
     local stem,num,pub,year,month,tag=t:match("^(.-)%s+(%d+)%s+(.-)%s+(%d%d%d%d)%s+(%d%d)%s+(.+)$")
-    local publishers={acme="Acme Comics",["acme comics"]="Acme Comics",bonelli="Sergio Bonelli Editore",["sergio bonelli editore"]="Sergio Bonelli Editore",["panini comics"]="Panini Comics",["bao publishing"]="BAO Publishing"}
+    local publishers={acme="Acme Comics",["acme comics"]="Acme Comics",bonelli="Sergio Bonelli Editore",["sergio bonelli editore"]="Sergio Bonelli Editore",["panini comics"]="Panini Comics",["bao publishing"]="BAO Publishing",["disney italia"]="Disney Italia"}
     local ed=pub and publishers[comicPublisher(pub):lower()]
     local kind=tag and tag:lower():match("^(%S+)")
     if ed and stem~="" and tonumber(num)>0 and tonumber(num)<=9999 and tonumber(year)>=1900 and tonumber(year)<=2100 and tonumber(month)>=1 and tonumber(month)<=12 and ({c2c=true,scan=true,digital=true,retail=true})[kind] then
         -- Local, publisher-qualified alias to a verified catalogue series.
         if norm(stem)==norm("Lupo Alberto") and ed=="Acme Comics" then stem="Lupo Alberto (Mensile)" end
+        if norm(stem)==norm("Paperino Mese") and ed=="Disney Italia" then stem="Paperino Mese" end
         return stem.." # "..tonumber(num).." ("..ed..") ["..year.."-"..month.."]",
             "Identità fumetto: numero, editore e data ricavati dal nome del file; scheda da verificare."
     end
@@ -657,7 +660,7 @@ local function comicHints(title)
     year,month=(title or ""):match("%[(%d%d%d%d)%-(%d%d)%]")
     if not year then year=(title or ""):match("%[(%d%d%d%d)%]%s*$") end
     for x in (title or ""):gmatch("%(([^()]*)%)") do
-        local l=x:lower(); if l:find("publishing",1,true) or l:find("editore",1,true) or l:find("edizioni",1,true) or l:find("comics",1,true) or l=="bao" then ed=comicPublisher(x) end
+        local l=x:lower(); if l:find("publishing",1,true) or l:find("editore",1,true) or l:find("edizioni",1,true) or l:find("comics",1,true) or l=="bao" or comicPublisher(x)=="Disney Italia" then ed=comicPublisher(x) end
     end
     return ed,year,month
 end
@@ -1036,6 +1039,13 @@ function M.lookup(book,fetch,json)
     if book.manual_rating_url and not manual_good and not manual_round then
         result.notes[#result.notes+1]="Link voto non valido: serve una scheda Goodreads o Comic Book RoundUp."
         return result
+    end
+    if book.comic then
+        local source=debug.getinfo(1,"S").source
+        local dir=source:match("^@(.*[/\\])") or ""
+        local anthology=dofile(dir.."anthology.lua")
+        local issue=anthology.identify(M,book.title)
+        if issue then return anthology.lookup(M,issue,book,result,get) end
     end
     if manual_publisher then
         local html,err=get(book.anime_url)

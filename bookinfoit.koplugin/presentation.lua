@@ -1,9 +1,55 @@
 -- SPDX-License-Identifier: GPL-3.0-only
 local M={}
--- Display only bibliographic fields associated with a verified ComicsBox issue.
+-- Cached anthology source URLs are pinned to the dedicated provider(s).
+local catalog="https://www.collezionismofumetti.com/fumetti.php?idx=26055&l=P"
+local function inducksURL(u,n)
+    return type(u)=="string" and type(n)=="string" and n:match("^%d%d%d?$") and
+        u=="https://inducks.org/issue.php?c=it%2FPM"..string.rep("+",5-#n)..n
+end
+function M.anthologyVerified(r)
+    if type(r)~="table" or not r.anthology or type(r.display_title)~="string" or type(r.anthology_edition)~="table" then return false end
+    local n=r.display_title:match("^Paperino Mese # (%d+)$")
+    if not n or tonumber(n)<98 or tonumber(n)>170 then return false end
+    local d=r.anthology_edition.date
+    local y,m
+    if type(d)=="string" then y,m=d:match("^(%d%d%d%d)%-(%d%d)$") end
+    if not y or tonumber(y)<1988 or tonumber(y)>1994 or tonumber(m)<1 or tonumber(m)>12 then return false end
+    return (r.anthology_source=="Collezionismo Fumetti" and r.anthology_identity_url==catalog)
+        or (r.anthology_source=="INDUCKS" and inducksURL(r.anthology_identity_url,n))
+end
+function M.plotText(r)
+    if r.anthology then return "Albo antologico: nessuna trama complessiva verificata." end
+    return r.description or "Trama verificabile non disponibile."
+end
+function M.anthologyIndex(r)
+    if not r.anthology then return end
+    local out={"INDICE DELLE STORIE"}
+    if M.anthologyVerified(r) and type(r.anthology_index)=="table" and inducksURL(r.anthology_index_url,r.display_title:match("(%d+)$")) then
+        local n=0
+        for _,t in ipairs(r.anthology_index) do
+            if type(t)=="string" and #t>0 and #t<=200 then
+                n=n+1;out[#out+1]="• "..t
+                if n>=80 then break end
+            end
+        end
+        if n>0 then out[#out+1]="Fonte: INDUCKS (titoli riconosciuti; indice potenzialmente parziale)";return table.concat(out,"\n") end
+    end
+    out[#out+1]="Indice non verificato o non disponibile."
+    return table.concat(out,"\n")
+end
+-- Display only bibliographic fields associated with a verified issue.
 -- No inferred day, no automatic metadata writes.
 function M.editorial(r)
     local u=r.comic_identity_url
+    if M.anthologyVerified(r) then
+        local e=r.anthology_edition
+        local fields={}
+        if type(e.publisher)=="string" and e.publisher~="" then fields[#fields+1]="EDITORE • "..e.publisher end
+        fields[#fields+1]="DATA • "..e.date:sub(6,7).."/"..e.date:sub(1,4)
+        if type(e.pages)=="number" and e.pages>0 and e.pages<=2000 then fields[#fields+1]="PAGINE • "..e.pages end
+        fields[#fields+1]="FONTE • "..r.anthology_source
+        return table.concat(fields,"\n")
+    end
     if type(u)~="string" or not (u:match("^https://www%.comicsbox%.it/albo/[%w_%-]+/?$") or u:match("^https://comicsbox%.it/albo/[%w_%-]+/?$")) or type(r.comic_edition)~="table" then return end
     local e=r.comic_edition
     local fields={}
@@ -69,7 +115,10 @@ function M.html(r,cover,w,h,stars)
         local s=stars and ('<img src="'..stars..'" width="130" height="25" />') or esc(M.stars(r.rating))
         out[#out+1]='<p>'..s..' <b>'..M.decimal(r.rating)..'/5</b></p><p><small>'..esc(r.count or '')..' valutazioni · '..esc(r.rating_source)..'</small></p>'
     else out[#out+1]='<p>Voto verificato non disponibile.</p>' end
-    out[#out+1]='<div style="clear:both"></div><h3>Trama</h3><p>'..esc(r.description or 'Trama verificabile non disponibile.')..'</p>'
+    out[#out+1]='<div style="clear:both"></div>'
+    local editorial=M.editorial(r);if editorial then out[#out+1]='<p>'..esc(editorial):gsub('\n','<br/>')..'</p>' end
+    out[#out+1]='<h3>Trama</h3><p>'..esc(M.plotText(r))..'</p>'
+    local index=M.anthologyIndex(r);if index then out[#out+1]='<p>'..esc(index):gsub('\n','<br/>')..'</p>' end
     if r.description then out[#out+1]='<p><small>Fonte: '..esc(r.description_source)..'</small></p>' end
     if r.excerpt then out[#out+1]='<h3>Estratto editoriale (non trama verificata)</h3><p>'..esc(r.excerpt)..'</p>' end
     out[#out+1]='</div>';return table.concat(out)

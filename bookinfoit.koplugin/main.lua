@@ -451,6 +451,18 @@ function BookInfoIT:diagnostics(r,file)
         if e.date then lines[#lines+1]="Data editoriale (ComicsBox): "..e.date end
         lines[#lines+1]="Dati editoriali in sola lettura."
     end
+    if r.anthology then
+        if V.anthologyVerified(r) then
+            local e=r.anthology_edition
+            lines[#lines+1]="Identità antologia: "..r.anthology_source.." (numero e data verificati)"
+            lines[#lines+1]=r.anthology_identity_url
+            if e.publisher then lines[#lines+1]="Editore ("..r.anthology_source.."): "..e.publisher end
+            lines[#lines+1]="Data editoriale: "..e.date
+            if e.pages then lines[#lines+1]="Pagine (catalogo): "..e.pages end
+            lines[#lines+1]="Dati editoriali in sola lettura."
+        end
+        lines[#lines+1]=V.anthologyVerified(r) and type(r.anthology_index)=="table" and r.anthology_index_url and #r.anthology_index>0 and ("Indice: INDUCKS ("..#r.anthology_index.." titoli riconosciuti) · "..r.anthology_index_url) or "Indice: non disponibile o non verificato."
+    end
     if r.explicit_query then lines[#lines+1]="Ricerca manuale (titolo/URL conservati separatamente)." end
     if file and self.last_bookshelf_action and self.last_bookshelf_action[file] then
         lines[#lines+1]="Azione Bookshelf: "..self.last_bookshelf_action[file].."."
@@ -504,7 +516,9 @@ function BookInfoIT:show(file,r,refresh)
     for _,line in ipairs(rating_lines(r)) do lines[#lines+1]=line end
     local editorial=V.editorial(r)
     if editorial then lines[#lines+1]="\n"..editorial end
-    lines[#lines+1]="\nTRAMA\n"..(r.description or "Trama verificabile non disponibile.")
+    lines[#lines+1]="\nTRAMA\n"..V.plotText(r)
+    local index=V.anthologyIndex(r)
+    if index then lines[#lines+1]="\n"..index end
     if r.description then lines[#lines+1]="\nFonte trama: "..(r.description_source or "") end
     if r.excerpt then lines[#lines+1]="\nESTRATTO EDITORIALE (non trama verificata)\n"..r.excerpt end
     local dlg
@@ -532,7 +546,7 @@ function BookInfoIT:show(file,r,refresh)
         {{text="Fonti e diagnostica",callback=function() self:diagnostics(r,file) end},{text="Verifica Hardcover",callback=function() self:checkHardcover(file,r) end}},
         {{text="Chiudi",callback=close}}
     }
-    local title="Voto e trama (IT) · 1.4.2 Beta.4"
+    local title="Voto e trama (IT) · 1.4.2 Beta.5"
     local ok,view=pcall(NV.new,file,r,buttons,self.ui,V,title)
     dlg=ok and view or TextViewer:new{title=title,text=table.concat(lines,"\n"),buttons_table=buttons}
     if not ok then logger.warn("BookInfo IT native view:",view) end
@@ -613,7 +627,19 @@ function BookInfoIT:perform(file,book)
         if rs and self.rating_limited[rs] and os.time()-self.rating_limited[rs]<300 then
             return nil,rs..": pausa di 5 minuti ("..(self.rating_limited_reason[rs] or "limite di accesso")..")"
         end
+        local anthology_site=u:match("^https://inducks%.org/") and "INDUCKS" or u:match("^https://www%.collezionismofumetti%.com/") and "Collezionismo Fumetti"
+        self.anthology_limited=self.anthology_limited or {}
+        if anthology_site and self.anthology_limited[anthology_site] and os.time()-self.anthology_limited[anthology_site]<300 then
+            return nil,anthology_site..": pausa dopo limite di accesso"
+        end
         local body,err=rawfetch(u)
+        if anthology_site then
+            local code=tostring(err):match("^HTTP (%d+)$")
+            if code=="429" or code=="403" or code=="202" or (type(body)=="string" and (body:find("cf-chl-",1,true) or body:find("challenge-platform",1,true))) then
+                self.anthology_limited[anthology_site]=os.time()
+                return nil,code and ("HTTP "..code) or "verifica anti-bot"
+            end
+        end
         if cb then
             local code=tostring(err):match("^HTTP (%d+)$")
             if code=="429" or code=="403" or code=="202" then
@@ -687,6 +713,7 @@ function BookInfoIT:perform(file,book)
     if r.ddg_limited_at then self.ddg_limited_at=r.ddg_limited_at;self.ddg_limited_reason=r.ddg_limited_reason end
     -- Keep Italian synopsis from 1.2.6. Supplemental catalogs provide only authors and public ratings.
     if same and (not r.author or r.author=="") and previous.author and previous.author~="" then r.author,r.author_source=previous.author,previous.author_source end
+    if not r.anthology then
     local token=self:hardcoverToken();local client=token and HC.client(token,j,lfs)
     if not token and (not r.rating or not r.author or r.author=="") then r.notes[#r.notes+1]="Hardcover: token non disponibile in BookInfo IT (configura nelle impostazioni del plugin)." end
     local hardcover=client and function(q) return C.hardcover(q,client) end
@@ -705,8 +732,19 @@ function BookInfoIT:perform(file,book)
         local ok,enriched=pcall(C.enrich,r,catalog_book,olfetch,P,j.decode,hardcover)
         if ok then r=enriched else r.notes[#r.notes+1]="Cataloghi aggiuntivi: errore; risultati originali conservati." end
     end
-    local incomplete=not r.rating or not r.description or not r.author or r.author==""
-    if same then
+    end -- supplemental book catalogs are not issue-level anthology sources
+    local incomplete=not V.anthologyVerified(r) and (not r.rating or not r.description or not r.author or r.author=="")
+    if r.anthology and same and V.anthologyVerified(previous) then
+        if not V.anthologyVerified(r) then
+            -- All catalogue fields are one verified unit. Never merge dates
+            -- or story lists from separate or conflicting editions.
+            for _,k in ipairs({"anthology_edition","anthology_source","anthology_identity_url","anthology_index","anthology_index_url","display_title"}) do r[k]=type(previous[k])=="table" and copy(previous[k]) or previous[k] end
+            r.notes[#r.notes+1]="Dati antologia precedenti conservati (non aggiornati)."
+        elseif r.anthology_edition.date==previous.anthology_edition.date and not r.anthology_index and previous.anthology_index then
+            r.anthology_index=copy(previous.anthology_index);r.anthology_index_url=previous.anthology_index_url
+            r.notes[#r.notes+1]="Indice precedente conservato (non aggiornato)."
+        end
+    elseif same and not r.anthology and not previous.anthology then
         if not r.rating and previous.rating then r.rating,r.count,r.rating_source,r.rating_url=previous.rating,previous.count,previous.rating_source,previous.rating_url;r.notes[#r.notes+1]="Voto precedente conservato (non aggiornato)." end
         if not r.description and previous.description then r.description,r.description_source,r.description_url=previous.description,previous.description_source,previous.description_url;r.notes[#r.notes+1]="Trama precedente conservata (non aggiornata)." end
         if (not r.author or r.author=="") and previous.author then r.author,r.author_source=previous.author,previous.author_source end
@@ -719,24 +757,26 @@ function BookInfoIT:perform(file,book)
         if not r.excerpt and previous.excerpt then r.excerpt,r.excerpt_source,r.excerpt_url=previous.excerpt,previous.excerpt_source,previous.excerpt_url end
     end
     -- A failed/partial automatic query with a different identity must not erase good data.
-    if not same and previous and (previous.description or previous.rating) and not book.explicit_query and ((previous.description and not r.description) or (previous.rating and not r.rating)) then
+    if not same and previous and not book.explicit_query and
+        ((previous.description and not r.description) or (previous.rating and not r.rating)
+        or (V.anthologyVerified(previous) and not V.anthologyVerified(r))) then
         local attempted=r; transient=nil; r=copy(previous);r.notes=copy(attempted.notes);r.notes[#r.notes+1]="Ricerca incompleta: cache precedente conservata, senza unire identità diverse.";r.last_attempt_at=os.time()
     end
     if book.explicit_query and not r.author_source and r.author and r.author~="" and P.key(r.author)==P.key(book.author or "") then r.author_source="Ricerca manuale (utente)" end
     if book.identity_note then
         local note=book.identity_note
-        if r.comic_identity_url then note=note:gsub("scheda da verificare","scheda verificata") end
+        if r.comic_identity_url or V.anthologyVerified(r) then note=note:gsub("scheda da verificare","scheda verificata") end
         r.notes[#r.notes+1]=note
     end
     r.get_stats=stats()
     local unique,seen={},{};for _,note in ipairs(r.notes or {}) do if not seen[note] then unique[#unique+1]=note;seen[note]=true end end;r.notes=unique
-    if r.rating or r.description or r.excerpt or (r.comic_identity_url and r.display_title) or (r.author_source and r.author and r.author_source~="Ricerca manuale (utente)") then self:store(file,r)
+    if r.rating or r.description or r.excerpt or (r.comic_identity_url and r.display_title) or V.anthologyVerified(r) or (not r.anthology and r.author_source and r.author and r.author_source~="Ricerca manuale (utente)") then self:store(file,r)
     elseif book.explicit_query then
         r.notes[#r.notes+1]="Ricerca manuale senza dati persistibili; eventuale cache verificata precedente non modificata."
     end
     if self.failures then
         local failures=self.failures:readSetting("entries",{})
-        if incomplete then failures[file]={at=os.time(),notes=r.notes,title=r.title} else failures[file]=nil end
+        if incomplete and not V.anthologyVerified(r) then failures[file]={at=os.time(),notes=r.notes,title=r.title} else failures[file]=nil end
         self.failures:saveSetting("entries",failures);self.failures:flush()
     end
     if transient and (not r.rating or not r.author or r.author=="") then
@@ -776,11 +816,11 @@ end
 function BookInfoIT:batchFiles(files,capped,unreadable)
     if self.busy then message("Ricerca già in corso.");return end
     local cached,missing=0,0
-    for _,f in ipairs(files) do local r=self:getCached(f);if r then cached=cached+1 end;if not r or not r.description or not r.rating or not r.author or r.author=="" then missing=missing+1 end end
+    for _,f in ipairs(files) do local r=self:getCached(f);if r then cached=cached+1 end;if not r or (not V.anthologyVerified(r) and (not r.description or not r.rating or not r.author or r.author=="")) then missing=missing+1 end end
     local failures=self.failures and self.failures:readSetting("entries",{}) or {}
     local function launch(which)
         local todo={};for _,f in ipairs(files) do local r=self:getCached(f)
-            if which=="all" or (which=="missing" and (not r or not r.description or not r.rating or not r.author or r.author=="")) or (which=="rating" and (not r or not r.rating)) or (which=="failed" and failures[f]) then todo[#todo+1]=f end
+            if which=="all" or (which=="missing" and (not r or (not V.anthologyVerified(r) and (not r.description or not r.rating or not r.author or r.author=="")))) or (which=="rating" and (not r or not r.rating)) or (which=="failed" and failures[f]) then todo[#todo+1]=f end
         end
         if #todo==0 then message("Nessun libro da elaborare. Individuati: "..#files.."; in cache: "..cached);return end
         UIManager:show(ConfirmBox:new{text="Elaborare "..#todo.." libri? La ricerca online può attivare il Wi-Fi. Solo cache, nessuna modifica automatica dei metadati. Pausa ogni 5 libri.",ok_text="Avvia",ok_callback=function() NetworkMgr:runWhenOnline(function() self:runBatch(todo,which=="all") end) end})
@@ -807,10 +847,10 @@ function BookInfoIT:runBatch(files,force)
             local ok,r=pcall(function() local old=self:getCached(f);local q=self:manualQuery(f) or old and (old.explicit_query or old.anime_url or old.manual_rating_url) and self:queryFrom(f,old) or self:book(f);q.force_refresh=force;return self:perform(f,q) end)
             local persisted=ok and (not r.online_only and r or self:getCached(f))
             if persisted and persisted.rating and persisted.description and persisted.author and persisted.author~="" then success=success+1
-            elseif persisted and (persisted.rating or persisted.description or (persisted.author_source and persisted.author)) then partial=partial+1
+            elseif persisted and (persisted.rating or persisted.description or V.anthologyVerified(persisted) or (persisted.author_source and persisted.author)) then partial=partial+1
             elseif ok and (function() local n=table.concat(r.notes or {}," "):lower();return n:find("HTTP 202",1,true) or n:find("429",1,true) or n:find("403",1,true) or n:find("anti-bot",1,true) or n:find("modulo pubblico del catalogo non riconosciuto",1,true) or n:find("tls",1,true) end)() then blocked=blocked+1
             else failed=failed+1 end
-            log[#log+1]=(f:match("[^/]+$") or f)..": "..(ok and r.description and "trama" or "—")..(ok and r.rating and (" / "..V.decimal(r.rating).."/5") or "")..(ok and r.author and r.author~="" and (" / "..r.author) or "")
+            log[#log+1]=(f:match("[^/]+$") or f)..": "..(ok and r.description and "trama" or ok and V.anthologyVerified(r) and "antologia verificata" or "—")..(ok and r.rating and (" / "..V.decimal(r.rating).."/5") or "")..(ok and r.author and r.author~="" and (" / "..r.author) or "")
             if ok and r.online_only then log[#log+1]="AniList: dati online non salvati; ripetere ricerca singola per consultarli." end
             if ok then log[#log+1]="Ricerca: "..(r.title or "").."\n"..table.concat(r.notes or {},"\n").."\n" else log[#log+1]="Errore interno (vedi crash.log).";logger.warn("BookInfo batch:",r) end
             if panel then UIManager:close(panel);panel=nil end
@@ -955,7 +995,7 @@ function BookInfoIT:open(file,props,refresh)
         -- No new Wi-Fi prompt for an existing cached book. Retry incomplete cache once per session when already connected.
         -- An identified comic is a valid partial result. Do not start a slow
         -- search just because ratings/credits are absent; Aggiorna remains explicit.
-        local verified_issue=P.comicsURL(r.comic_identity_url) and type(r.display_title)=="string" and r.display_title~=""
+        local verified_issue=V.anthologyVerified(r) or (P.comicsURL(r.comic_identity_url) and type(r.display_title)=="string" and r.display_title~="")
         if ok and online and not verified_issue and not recent and not self.auto_attempted[file] and (not r.description or not r.rating or not r.author or r.author=="") then local q=self:manualQuery(file) or (r.explicit_query or r.anime_url or r.manual_rating_url) and self:queryFrom(file,r) or self:book(file,props);self:search(file,q,refresh);return end
         self:show(file,r,refresh);return
     end
