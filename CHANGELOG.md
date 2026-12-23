@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.4.2-beta.7 — Development (2026-12-23)
+
+- Recognize Italian localized anti-bot verification and retain existing bounded cooldowns.
+- Read verified anthology story titles and explicit credits from Collezionismo Fumetti and the official Topolino website, with source-pinned cache provenance.
+- Add conservative historical Topolino, Zio Paperone and I Grandi Classici Disney paths with year/issue validation; no automatic generic plot for an unsupported identified anthology.
+- Prioritize story index in the anthology view, preserve cached verified data and leave unverified details absent.
+- 65 groups across 10 synthetic regression suites passed; real device testing pending.
+
 ## v1.4.2-beta.6 — Development (2026-12-22)
 - Follow exact issue links from the live Collezionismo Fumetti series layout; verify detail heading, historical breadcrumb, publication date, publisher and page fields. No hardcoded issue IDs.
 - Add date-only independent Losi Arnaldo archive fallback, precise title/link diagnostics and INDUCKS verification page recognition with per-source cooldown.

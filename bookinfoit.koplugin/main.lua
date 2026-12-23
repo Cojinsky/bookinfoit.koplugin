@@ -462,7 +462,8 @@ function BookInfoIT:diagnostics(r,file)
             if e.pages then lines[#lines+1]="Pagine (catalogo): "..e.pages end
             lines[#lines+1]="Dati editoriali in sola lettura."
         end
-        lines[#lines+1]=V.anthologyVerified(r) and type(r.anthology_index)=="table" and r.anthology_index_url and #r.anthology_index>0 and ("Indice: INDUCKS ("..#r.anthology_index.." titoli riconosciuti) · "..r.anthology_index_url) or "Indice: non disponibile o non verificato."
+        local indexSource=V.anthologyIndexSource(r)
+        lines[#lines+1]=indexSource and ("Indice: "..indexSource.." ("..#r.anthology_index.." titoli riconosciuti) · "..r.anthology_index_url) or "Indice: non disponibile o non verificato."
     end
     if r.explicit_query then lines[#lines+1]="Ricerca manuale (titolo/URL conservati separatamente)." end
     if file and self.last_bookshelf_action and self.last_bookshelf_action[file] then
@@ -517,9 +518,7 @@ function BookInfoIT:show(file,r,refresh)
     for _,line in ipairs(rating_lines(r)) do lines[#lines+1]=line end
     local editorial=V.editorial(r)
     if editorial then lines[#lines+1]="\n"..editorial end
-    lines[#lines+1]="\nTRAMA\n"..V.plotText(r)
-    local index=V.anthologyIndex(r)
-    if index then lines[#lines+1]="\n"..index end
+    lines[#lines+1]="\n"..V.content(r)
     if r.description then lines[#lines+1]="\nFonte trama: "..(r.description_source or "") end
     if r.excerpt then lines[#lines+1]="\nESTRATTO EDITORIALE (non trama verificata)\n"..r.excerpt end
     local dlg
@@ -547,7 +546,7 @@ function BookInfoIT:show(file,r,refresh)
         {{text="Fonti e diagnostica",callback=function() self:diagnostics(r,file) end},{text="Verifica Hardcover",callback=function() self:checkHardcover(file,r) end}},
         {{text="Chiudi",callback=close}}
     }
-    local title="Voto e trama (IT) · 1.4.2 Beta.6"
+    local title="Voto e trama (IT) · 1.4.2 Beta.7"
     local ok,view=pcall(NV.new,file,r,buttons,self.ui,V,title)
     dlg=ok and view or TextViewer:new{title=title,text=table.concat(lines,"\n"),buttons_table=buttons}
     if not ok then logger.warn("BookInfo IT native view:",view) end
@@ -628,7 +627,7 @@ function BookInfoIT:perform(file,book)
         if rs and self.rating_limited[rs] and os.time()-self.rating_limited[rs]<300 then
             return nil,rs..": pausa di 5 minuti ("..(self.rating_limited_reason[rs] or "limite di accesso")..")"
         end
-        local anthology_site=u:match("^https://inducks%.org/") and "INDUCKS" or u:match("^https://www%.collezionismofumetti%.com/") and "Collezionismo Fumetti" or u:match("^https://www%.losiarnaldo%.com/") and "Archivio Losi Arnaldo"
+        local anthology_site=u:match("^https://inducks%.org/") and "INDUCKS" or u:match("^https://www%.collezionismofumetti%.com/") and "Collezionismo Fumetti" or u:match("^https://www%.losiarnaldo%.com/") and "Archivio Losi Arnaldo" or u:match("^https://www%.topolino%.it/") and "Topolino (sito ufficiale)"
         self.anthology_limited=self.anthology_limited or {}
         if anthology_site and self.anthology_limited[anthology_site] and os.time()-self.anthology_limited[anthology_site]<300 then
             return nil,anthology_site..": pausa dopo limite di accesso"
@@ -740,11 +739,13 @@ function BookInfoIT:perform(file,book)
         if not V.anthologyVerified(r) then
             -- All catalogue fields are one verified unit. Never merge dates
             -- or story lists from separate or conflicting editions.
-            for _,k in ipairs({"anthology_edition","anthology_source","anthology_identity_url","anthology_index","anthology_index_url","display_title"}) do r[k]=type(previous[k])=="table" and copy(previous[k]) or previous[k] end
+            for _,k in ipairs({"anthology_edition","anthology_source","anthology_identity_url","anthology_index","anthology_index_url","anthology_index_source","anthology_index_credits","display_title"}) do r[k]=type(previous[k])=="table" and copy(previous[k]) or previous[k] end
             r.notes[#r.notes+1]="Dati antologia precedenti conservati (non aggiornati)."
-        elseif r.anthology_edition.date==previous.anthology_edition.date and not r.anthology_index and previous.anthology_index then
-            r.anthology_index=copy(previous.anthology_index);r.anthology_index_url=previous.anthology_index_url
-            r.notes[#r.notes+1]="Indice precedente conservato (non aggiornato)."
+        elseif r.display_title==previous.display_title and r.anthology_edition.date==previous.anthology_edition.date and not V.anthologyIndexSource(r) and V.anthologyIndexSource(previous) then
+            if V.anthologyIndexSource(previous)=="INDUCKS" or (previous.anthology_identity_url==r.anthology_identity_url and previous.anthology_source==r.anthology_source) then
+                for _,k in ipairs({"anthology_index","anthology_index_url","anthology_index_source","anthology_index_credits"}) do r[k]=type(previous[k])=="table" and copy(previous[k]) or previous[k] end
+                r.notes[#r.notes+1]="Indice precedente conservato (non aggiornato)."
+            end
         end
     elseif same and not r.anthology and not previous.anthology then
         if not r.rating and previous.rating then r.rating,r.count,r.rating_source,r.rating_url=previous.rating,previous.count,previous.rating_source,previous.rating_url;r.notes[#r.notes+1]="Voto precedente conservato (non aggiornato)." end

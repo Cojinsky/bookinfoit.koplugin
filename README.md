@@ -1,6 +1,6 @@
 # BookInfo IT for KOReader
 
-**Development build: v1.4.2-beta.6 — testing only. Stable release: v1.4.1.**
+**Development build: v1.4.2-beta.7 — testing only. Stable release: v1.4.1.**
 
 BookInfo IT is a KOReader plugin for retrieving book, manga and comic metadata, Italian synopses and public ratings. It works with local files and offers optional Bookshelf integration.
 
@@ -31,6 +31,13 @@ BookInfo IT is a KOReader plugin for retrieving book, manga and comic metadata, 
 
 ### Storefront
 The `main` branch contains stable v1.4.1. The `develop` branch is for testing builds; select it in Storefront branch tracking, pull and restart KOReader. To use the stable version, select the stable release in Storefront Versions, install it, and restart KOReader. Branch updates and installation of the earlier v1.4.0 release were verified on the test Kindle. No unofficial updater is bundled.
+
+### Changes in v1.4.2-beta.7
+- Recognize the Italian anti-bot heading "Controllo se sei un robot" as an access challenge, not an issue mismatch; keep the existing five-minute source cooldown without bypass attempts.
+- Collezionismo Fumetti issue-level story accordion: verified titles and explicit writing/drawing credits (excluding covers), with separate index provenance. The [Paperino Mese #119 record](https://www.collezionismofumetti.com/fumetti.php?idx=26108) still exposes only its cover, so no index is guaranteed for that issue.
+- Additional conservative anthology routes: historical Topolino libretto #1–999, Zio Paperone #1–216 and I Grandi Classici Disney #1–99 (explicit editorial year required, exact group/issue/date verification). The official Topolino site is consulted for #3519–5000 when present, for example [#3668](https://www.topolino.it/topolino/3668/). These are candidate ranges, not a guarantee of catalogue coverage. Unsupported editions do not fall back to generic book plots. Publisher fields are not inferred.
+- Display the story index before the unavailable overall plot; preserve verified cached titles and credits on failed refreshes. No story-level credits are promoted to book authors, and no fabricated rating, plot or automatic metadata write.
+- 65 test groups in ten suites passed (seven new); the new tests use minimized HTML fixtures based on observed layouts. Kindle and live parser validation remain necessary. Existing verified cache entries and stable branch unchanged.
 
 ### Changes in v1.4.2-beta.6
 - Correct the live Collezionismo Fumetti catalogue navigation: discover the exact numbered issue link on the series page, then verify the dedicated issue heading, historical group breadcrumb, date and explicitly labelled editorial fields. No hardcoded per-issue IDs. The live [Paperino Mese #119 record](https://www.collezionismofumetti.com/fumetti.php?idx=26108) confirms May 1990, Walt Disney Company Italia and 292 pages.
@@ -87,6 +94,13 @@ BookInfo IT cerca **voti pubblici, trama in italiano, titolo e autore verificati
 - È richiesto `curl` con verifica TLS dei certificati e del nome host. Il plugin non disattiva la verifica TLS; se manca curl, le ricerche online non vengono effettuate.
 - Storefront: `main` contiene la stabile v1.4.1; `develop` è destinato alle beta: selezionalo in Storefront, esegui il pull e riavvia KOReader. Per usare la stabile, seleziona la release stabile in Versioni, installala e riavvia KOReader. L'aggiornamento da branch e l'installazione della precedente release v1.4.0 sono stati verificati sul Kindle di prova.
 - Se il Wi-Fi è disattivato, la nuova ricerca e la verifica esplicita di Hardcover chiedono conferma prima della connessione. La consultazione della cache e dei metadati locali non richiede rete.
+
+### Novità della 1.4.2 Beta.7
+- Riconosce la verifica anti-bot in italiano di INDUCKS e rispetta la pausa di cinque minuti per fonte, senza tentare aggiramenti.
+- Estrae titoli e crediti espliciti (testi e disegni) dai pannelli delle storie di Collezionismo Fumetti quando la scheda esatta dell'albo è verificata; esclude le copertine. Il n. 119 di Paperino Mese resta senza indice verificato, salvo nuove informazioni della fonte.
+- Percorsi aggiuntivi: Topolino libretto storico #1–999, Zio Paperone #1–216, I Grandi Classici Disney #1–99 (serve l'anno editoriale esatto); sito ufficiale Topolino per #3519–5000 quando la pagina esiste. Intervalli candidati, non una garanzia di copertura. Per le altre edizioni evita trame generiche non pertinenti; non deduce dati mancanti.
+- Indice prima della trama e provenienza separata; crediti e indice conservati nella cache verificata e consultabili offline. Nessuna trama, valutazione o autore complessivo inventato; scrittura dei metadati sempre esplicita.
+- 65 gruppi in 10 suite (7 nuovi); fixture HTML ridotte basate sui layout osservati. Serve il collaudo sul Kindle, nessuna modifica alle cache pregresse, ai file o al ramo Stable.
 
 ### Novità della 1.4.2 Beta.6
 - Corregge la navigazione reale di Collezionismo Fumetti: trova il link numerico univoco nella collana e verifica intestazione, percorso della collana, data e campi editoriali espliciti della scheda dedicata. Per il n. 119 sono confermati maggio 1990, Walt Disney Company Italia e 292 pagine.
