@@ -56,12 +56,11 @@ function M.new(file,r,buttons,ui,V,title)
         -- The original frame has a smaller computed size; recompute enclosing geometry.
         if self.movable and self.movable.dimen then self.movable.dimen.h=self.frame:getSize().h end
     end
-    local body={'TRAMA',V.plotText(r)}
-    local index=V.anthologyIndex(r);if index then body[#body+1]=index end
+    local body={V.content(r)}
     if r.description_source and r.description_source~='' then body[#body+1]='Fonte: '..r.description_source end
     if r.excerpt then body[#body+1]='ESTRATTO EDITORIALE (non trama verificata)\n'..r.excerpt end
     local editorial=V.editorial(r)
-    local plot=body[1]..'\n'..table.concat(body,'\n\n',2)
+    local plot=table.concat(body,'\n\n')
     if editorial then plot=editorial..'\n\n'..plot end
     return Viewer:new{title=title,text=plot,buttons_table=buttons,alignment='left'}
 end

@@ -8,8 +8,24 @@ local function inducksURL(u,n)
 end
 function M.anthologyVerified(r)
     if type(r)~="table" or not r.anthology or type(r.display_title)~="string" or type(r.anthology_edition)~="table" then return false end
-    local n=r.display_title:match("^Paperino Mese # (%d+)$")
-    if not n or tonumber(n)<98 or tonumber(n)>170 then return false end
+    local name,n=r.display_title:match("^(.-) # (%d+)$")
+    if not n then return false end
+    local num=tonumber(n)
+    if name~="Paperino Mese" then
+        local e=r.anthology_edition
+        if e.series~=name or e.issue_number~=num then return false end
+        local y,m
+        if type(e.date)=="string" then y,m=e.date:match("^(%d%d%d%d)%-(%d%d)$") end
+        if not y or tonumber(y)<1949 or tonumber(y)>2100 or tonumber(m)<1 or tonumber(m)>12 then return false end
+        local u=r.anthology_identity_url
+        if r.anthology_source=="Topolino (sito ufficiale)" then
+            return name=="Topolino" and num>=3519 and num<=5000 and u=="https://www.topolino.it/topolino/"..num.."/"
+        end
+        local limits={["Topolino"]=999,["Zio Paperone"]=216,["I Grandi Classici Disney"]=99}
+        return r.anthology_source=="Collezionismo Fumetti" and limits[name]~=nil and num>=1 and num<=limits[name]
+            and tonumber(y)<=2010 and type(u)=="string" and u:match("^https://www%.collezionismofumetti%.com/fumetti%.php%?idx=%d+$")~=nil
+    end
+    if num<98 or num>170 then return false end
     local d=r.anthology_edition.date
     local y,m
     if type(d)=="string" then y,m=d:match("^(%d%d%d%d)%-(%d%d)$") end
@@ -24,21 +40,42 @@ function M.plotText(r)
     if r.anthology then return "Albo antologico: nessuna trama complessiva verificata." end
     return r.description or "Trama verificabile non disponibile."
 end
+function M.anthologyIndexSource(r)
+    if not M.anthologyVerified(r) or type(r.anthology_index)~="table" or #r.anthology_index==0 then return end
+    local source=r.anthology_index_source or "INDUCKS"
+    if source=="INDUCKS" and r.display_title:match("^Paperino Mese # %d+$") and inducksURL(r.anthology_index_url,r.display_title:match("(%d+)$")) then return source end
+    if (source=="Collezionismo Fumetti" or source=="Topolino (sito ufficiale)") and source==r.anthology_source
+        and r.anthology_index_url==r.anthology_identity_url and r.anthology_edition.issue_number~=nil then return source end
+end
 function M.anthologyIndex(r)
     if not r.anthology then return end
     local out={"INDICE DELLE STORIE"}
-    if M.anthologyVerified(r) and type(r.anthology_index)=="table" and inducksURL(r.anthology_index_url,r.display_title:match("(%d+)$")) then
+    local source=M.anthologyIndexSource(r)
+    if source then
         local n=0
-        for _,t in ipairs(r.anthology_index) do
+        for i,t in ipairs(r.anthology_index) do
             if type(t)=="string" and #t>0 and #t<=200 then
                 n=n+1;out[#out+1]="• "..t
+                local c=type(r.anthology_index_credits)=="table" and r.anthology_index_credits[i]
+                if type(c)=="table" then
+                    if type(c.writer)=="string" and #c.writer>0 and #c.writer<=300 then out[#out+1]="  Testi: "..c.writer end
+                    if type(c.artist)=="string" and #c.artist>0 and #c.artist<=300 then out[#out+1]="  Disegni: "..c.artist end
+                end
                 if n>=80 then break end
             end
         end
-        if n>0 then out[#out+1]="Fonte: INDUCKS (titoli riconosciuti; indice potenzialmente parziale)";return table.concat(out,"\n") end
+        if n>0 then out[#out+1]="Fonte: "..source.." (titoli riconosciuti; indice potenzialmente parziale)";return table.concat(out,"\n") end
     end
     out[#out+1]="Indice non verificato o non disponibile."
     return table.concat(out,"\n")
+end
+function M.content(r)
+    local idx=M.anthologyIndex(r)
+    if idx then
+        -- An anthology has no issue-level synopsis: prioritize useful index.
+        return idx.."\n\nTRAMA\n"..M.plotText(r)
+    end
+    return "TRAMA\n"..M.plotText(r)
 end
 -- Display only bibliographic fields associated with a verified issue.
 -- No inferred day, no automatic metadata writes.
@@ -120,8 +157,7 @@ function M.html(r,cover,w,h,stars)
     else out[#out+1]='<p>Voto verificato non disponibile.</p>' end
     out[#out+1]='<div style="clear:both"></div>'
     local editorial=M.editorial(r);if editorial then out[#out+1]='<p>'..esc(editorial):gsub('\n','<br/>')..'</p>' end
-    out[#out+1]='<h3>Trama</h3><p>'..esc(M.plotText(r))..'</p>'
-    local index=M.anthologyIndex(r);if index then out[#out+1]='<p>'..esc(index):gsub('\n','<br/>')..'</p>' end
+    out[#out+1]='<p>'..esc(M.content(r)):gsub('\n','<br/>')..'</p>'
     if r.description then out[#out+1]='<p><small>Fonte: '..esc(r.description_source)..'</small></p>' end
     if r.excerpt then out[#out+1]='<h3>Estratto editoriale (non trama verificata)</h3><p>'..esc(r.excerpt)..'</p>' end
     out[#out+1]='</div>';return table.concat(out)
