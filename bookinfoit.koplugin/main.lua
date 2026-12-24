@@ -444,8 +444,33 @@ function BookInfoIT:saveDescription(file,r,refresh,save_identity,identity_only)
         message((identity_only and "Titolo/autore salvati" or save_identity and "Trama e dati selezionati salvati" or "Trama salvata").." nei metadati personalizzati di KOReader. Il file originale non è stato modificato."..notice)
     else logger.warn("BookInfo IT save:",err); message("Salvataggio non verificato: "..tostring(err).."\nControlla crash.log.") end
 end
-function BookInfoIT:diagnostics(r,file)
-    local lines={"Titolo ricerca: "..(r.title or ""),"Autore: "..(r.author or ""),"Fonte autore: "..(r.author_source or "metadati/ricerca"),"Voto: "..(r.rating_source or "non disponibile"),r.rating_url or "", "Trama: "..(r.description_source or "non disponibile"),r.description_url or "", r.excerpt_url and r.excerpt_url~="" and "Estratto: "..r.excerpt_url or ""}
+function BookInfoIT:diagnostics(r,file,access)
+    -- The access mode belongs to this particular window, not the persisted
+    -- source notes. Old GET statistics are not requests made on reopening.
+    local access_labels={
+        cache="Cache locale — nessuna nuova richiesta Internet per questa apertura.",
+        shared="Cache locale condivisa della serie — nessuna nuova richiesta Internet per questa apertura.",
+        online="Ricerca online avviata per questa apertura; vedi esito fonti.",
+        fallback="Ricerca online non riuscita; visualizzata la cache precedente.",
+    }
+    local lines={access_labels[access] or "Modalità di apertura non registrata."}
+    if file then
+        lines[#lines+1]="File attuale: "..file
+        if access=="cache" then
+            local ok,from,to,unchanged=pcall(function()
+                if not self:loadMigrationStore() then return end
+                return Migration.origin(self,file,r)
+            end)
+            if ok and from then
+                lines[#lines+1]=unchanged and "Cache migrata: copia identica al registro dell'ultima migrazione." or "Associazione migrata in precedenza; la scheda attuale è diversa dal registro."
+                lines[#lines+1]="Percorso originale: "..from
+                lines[#lines+1]="Percorso nuovo: "..to
+            end
+        end
+    end
+    lines[#lines+1]=""
+    local identity={"Titolo ricerca: "..(r.title or ""),"Autore: "..(r.author or ""),"Fonte autore: "..(r.author_source or "metadati/ricerca"),"Voto: "..(r.rating_source or "non disponibile"),r.rating_url or "", "Trama: "..(r.description_source or "non disponibile"),r.description_url or "", r.excerpt_url and r.excerpt_url~="" and "Estratto: "..r.excerpt_url or ""}
+    for _,line in ipairs(identity) do lines[#lines+1]=line end
     if r.comic_identity_url then lines[#lines+1]="Identità albo: ComicsBox (scheda verificata)";lines[#lines+1]=r.comic_identity_url end
     if r.comic_identity_url and type(r.comic_edition)=="table" then
         local e=r.comic_edition
@@ -489,9 +514,9 @@ function BookInfoIT:diagnostics(r,file)
     if type(r.get_stats)=="table" then
         local m=r.get_stats
         local requests,hits=tonumber(m.requests) or 0,tonumber(m.hits) or 0
-        lines[#lines+1]=string.format("Ricerca: %d %s GET, %d %s; durata complessiva %d s (risoluzione: secondi interi; POST non conteggiate).",requests,requests==1 and "richiesta" or "richieste",hits,hits==1 and "riutilizzo temporaneo" or "riutilizzi temporanei",tonumber(m.seconds) or 0)
+        lines[#lines+1]=string.format("Statistiche ricerca registrata (non dell’apertura in cache): %d %s GET, %d %s; durata complessiva %d s (risoluzione: secondi interi; POST non conteggiate).",requests,requests==1 and "richiesta" or "richieste",hits,hits==1 and "riutilizzo temporaneo" or "riutilizzi temporanei",tonumber(m.seconds) or 0)
     end
-    if r.at then lines[#lines+1]="Ricerca: "..os.date("%d/%m/%Y %H:%M",r.at) end
+    if r.at then lines[#lines+1]="Data scheda/ricerca salvata: "..os.date("%d/%m/%Y %H:%M",r.at) end
     if r.last_attempt_at then lines[#lines+1]="Ultimo tentativo: "..os.date("%d/%m/%Y %H:%M",r.last_attempt_at) end
     if r.notes and #r.notes>0 then lines[#lines+1]="\nEsito fonti:\n"..table.concat(r.notes,"\n") end
     local visible={};for _,line in ipairs(lines) do if line~="" then visible[#visible+1]=line end end
@@ -512,7 +537,7 @@ function BookInfoIT:queryFrom(file,r)
     if q then return q.automatic and self:book(file) or copy(q) end
     return {title=r.title,author=r.query_author or r.author,isbn=r.isbn,explicit_query=r.explicit_query,manga=P.isManga(file),comic=P.isComic(file),american=P.isAmericanComic(file),anime_url=r.anime_url,manual_rating_url=r.manual_rating_url}
 end
-function BookInfoIT:show(file,r,refresh)
+function BookInfoIT:show(file,r,refresh,access)
     self:registerBookshelfTokens()
     self:registerBookAction()
     local lines={r.display_title or r.title or "Libro",r.author or "",""}
@@ -544,10 +569,10 @@ function BookInfoIT:show(file,r,refresh)
             UIManager:show(ConfirmBox:new{text="Salvare solo titolo/autore? "..updated.display_title.." / "..(updated.author or "")..identityNotice(),ok_text="Salva",ok_callback=function() self:saveDescription(file,updated,refresh,true,true) end})
         end}},
         {{text="Aggiorna",callback=function() local q=self:queryFrom(file,r);q.force_refresh=true;self:search(file,q,refresh,close) end},{text="Modifica ricerca",callback=function() close();self:editQuery(file,self:queryFrom(file,r),refresh) end}},
-        {{text="Fonti e diagnostica",callback=function() self:diagnostics(r,file) end},{text="Verifica Hardcover",callback=function() self:checkHardcover(file,r) end}},
+        {{text="Fonti e diagnostica",callback=function() self:diagnostics(r,file,access) end},{text="Verifica Hardcover",callback=function() self:checkHardcover(file,r) end}},
         {{text="Chiudi",callback=close}}
     }
-    local title="Voto e trama (IT) · 1.4.2 Beta.8"
+    local title="Voto e trama (IT) · 1.4.2 Beta.9"
     local ok,view=pcall(NV.new,file,r,buttons,self.ui,V,title)
     dlg=ok and view or TextViewer:new{title=title,text=table.concat(lines,"\n"),buttons_table=buttons}
     if not ok then logger.warn("BookInfo IT native view:",view) end
@@ -802,10 +827,10 @@ function BookInfoIT:search(file,book,refresh,on_start)
         UIManager:scheduleIn(0.2,function()
             local ok,r=pcall(self.perform,self,file,book)
             self.busy=false;UIManager:close(wait)
-            if not ok then logger.warn("BookInfo IT lookup:",r);local old=self:getCached(file);if old then self:show(file,old,refresh) else message("Ricerca non riuscita. Controlla crash.log.") end;return end
+            if not ok then logger.warn("BookInfo IT lookup:",r);local old=self:getCached(file);if old then self:show(file,old,refresh,"fallback") else message("Ricerca non riuscita. Controlla crash.log.") end;return end
             if refresh then pcall(refresh) end
             self:refreshLibrary()
-            self:show(file,r,refresh)
+            self:show(file,r,refresh,"online")
         end)
     end)
 end
@@ -1001,9 +1026,9 @@ function BookInfoIT:open(file,props,refresh)
         -- search just because ratings/credits are absent; Aggiorna remains explicit.
         local verified_issue=V.anthologyVerified(r) or (P.comicsURL(r.comic_identity_url) and type(r.display_title)=="string" and r.display_title~="")
         if ok and online and not verified_issue and not recent and not self.auto_attempted[file] and (not r.description or not r.rating or not r.author or r.author=="") then local q=self:manualQuery(file) or (r.explicit_query or r.anime_url or r.manual_rating_url) and self:queryFrom(file,r) or self:book(file,props);self:search(file,q,refresh);return end
-        self:show(file,r,refresh);return
+        self:show(file,r,refresh,"cache");return
     end
-    local book=self:manualQuery(file) or self:book(file,props);local shared=S.find(self.entries,file,book,P);if shared then self:store(file,shared);self:show(file,shared,refresh);return end; self:search(file,book,refresh)
+    local book=self:manualQuery(file) or self:book(file,props);local shared=S.find(self.entries,file,book,P);if shared then self:store(file,shared);self:show(file,shared,refresh,"shared");return end; self:search(file,book,refresh)
 end
 function BookInfoIT:choose(refresh)
     local PathChooser=require("ui/widget/pathchooser")
@@ -1011,16 +1036,26 @@ function BookInfoIT:choose(refresh)
 end
 -- Migration changes BookInfo IT's own settings only. No path chooser can
 -- move books: the user first transfers them, then explicitly confirms a plan.
-function BookInfoIT:migrationStore()
-    if self._bookinfoit_closed or self.busy then message("BookInfo IT è occupato. Riprova.");return false end
+function BookInfoIT:loadMigrationStore()
     if not self.migration then
         local ok,store=pcall(function()
             return LuaSettings:open(DataStorage:getSettingsDir().."/bookinfoit_migration.lua")
         end)
-        if not ok or not store then message("Registro di migrazione non disponibile.");return false end
+        if not ok or not store then return false end
         self.migration=store
     end
     return true
+end
+function BookInfoIT:migrationStore()
+    if self._bookinfoit_closed or self.busy then message("BookInfo IT è occupato. Riprova.");return false end
+    if not self:loadMigrationStore() then message("Registro di migrazione non disponibile.");return false end
+    return true
+end
+function BookInfoIT:migrationReport()
+    if not self:migrationStore() then return end
+    local ok,report,err=pcall(Migration.report,self,lfs)
+    if not ok or not report then message(ok and err or "Dettaglio migrazione non disponibile.");return end
+    UIManager:show(TextViewer:new{title="BookInfo IT · Dettaglio ultima migrazione",text=report})
 end
 local function migrationSaver(settings,data)
     Migration.atomicReplace(settings,data,LuaSettings,lfs)
@@ -1037,7 +1072,7 @@ function BookInfoIT:migrationPreview(source,target)
     local summary=string.format("Da: %s\nA: %s\n\nAssociazioni nell'origine: %d\nDa copiare: %d (cache: %d; preferenze: %d)\nGià presenti: %d\nConflitti: %d\nFile assenti nella destinazione: %d\nOriginali ancora presenti: %d\nPercorsi non sicuri o non leggibili: %d",
         plan.source,plan.target,plan.found,plan.ready,plan.cached,plan.preferences,plan.already,plan.conflict,plan.missing,plan.source_present,plan.unsafe)
     if plan.ready==0 then
-        UIManager:show(TextViewer:new{title="BookInfo IT · Analisi migrazione",text=summary.."\n\nSposta prima i file mantenendo le sottocartelle e i nomi originali. Nessun dato modificato."})
+        UIManager:show(TextViewer:new{title="BookInfo IT · Analisi migrazione",text=summary.."\n\nNessun dato modificato. Se necessario, sposta i file mantenendo le sottocartelle e i nomi originali.\n"..Migration.planDetails(plan)})
         return
     end
     local warn=prev and prev.phase=="complete" and "\nIl ripristino riguarderà solo questa nuova migrazione." or ""
@@ -1051,7 +1086,7 @@ function BookInfoIT:migrationPreview(source,target)
             self.busy=false
             if not ok then message("Migrazione non completata. Verifica spazio libero e usa 'Annulla ultima migrazione' se necessario.");return end
             if not result then message(msg);return end
-            UIManager:show(TextViewer:new{title="BookInfo IT · Migrazione completata",text=string.format("Libri migrati: %d\nSchede in cache: %d\nPreferenze di ricerca: %d\n\nNessun libro o metadato modificato. Nessuna richiesta Internet. Le associazioni originali sono conservate.\nApri Voto e trama dei libri nella nuova cartella con Wi-Fi spento.\n\nPer annullare, usa Annulla ultima migrazione.",result.copied,result.cached,result.preferences)})
+            UIManager:show(TextViewer:new{title="BookInfo IT · Migrazione completata",text=string.format("Libri migrati: %d\nSchede in cache: %d\nPreferenze di ricerca: %d\n\nNessun libro o metadato modificato. Nessuna richiesta Internet. Le associazioni originali sono conservate.\nApri Voto e trama dei libri nella nuova cartella con Wi-Fi spento.\n\nPer annullare, usa Annulla ultima migrazione.",result.copied,result.cached,result.preferences).."\n\nPer il dettaglio nominativo e i file saltati, usa Dettaglio ultima migrazione nel menu."})
         end,
     })
 end
@@ -1096,6 +1131,7 @@ function BookInfoIT:addToMainMenu(menu_items)
             {text="documents → libri",callback=function() self:migrationPreview("/mnt/us/documents","/mnt/us/libri") end},
             {text="Altri percorsi",callback=function() self:migrationCustom() end},
             {text="Annulla ultima migrazione",callback=function() self:migrationUndo() end},
+            {text="Dettaglio ultima migrazione",callback=function() self:migrationReport() end},
         }},
         {text="Svuota cache BookInfo IT",callback=function() UIManager:show(ConfirmBox:new{text="Eliminare solo la cache dei voti e delle trame? I metadati già salvati resteranno invariati.",ok_callback=function() self.entries={}; self.discovery_cache=R.discovery(); self.cache:saveSetting("entries",{}); self.cache:flush(); message("Cache svuotata.") end}) end}
     }}

@@ -170,7 +170,7 @@ local inst=setmetatable({cache=cache,options=options,entries=cache.data.entries,
 local menu={};inst:addToMainMenu(menu)
 local migration
 for _,item in ipairs(menu.bookinfoit.sub_item_table) do if item.text=="Migra cache / cambio cartella" then migration=item end end
-assert(migration and #migration.sub_item_table==3)
+assert(migration and #migration.sub_item_table==4)
 migration.sub_item_table[1].callback()
 assert(UI.last and UI.last.ok_text=="Migra");eq(inst.entries[kfile],nil)
 UI.last.ok_callback()
