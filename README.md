@@ -1,6 +1,6 @@
 # BookInfo IT for KOReader
 
-**Development build: v1.4.2-beta.9 — testing only. Stable release: v1.4.1.**
+**Development build: v1.4.2-beta.10 — testing only. Stable release: v1.4.1.**
 
 BookInfo IT is a KOReader plugin for retrieving book, manga and comic metadata, Italian synopses and public ratings. It works with local files and offers optional Bookshelf integration.
 
@@ -31,6 +31,11 @@ BookInfo IT is a KOReader plugin for retrieving book, manga and comic metadata, 
 
 ### Storefront
 The `main` branch contains stable v1.4.1. The `develop` branch is for testing builds; select it in Storefront branch tracking, pull and restart KOReader. To use the stable version, select the stable release in Storefront Versions, install it, and restart KOReader. Branch updates and installation of the earlier v1.4.0 release were verified on the test Kindle. No unofficial updater is bundled.
+
+### Changes in v1.4.2-beta.10
+- Separate an explicit trailing publication date from the title of a numbered comic with an episode separator: Italian month + year, ISO year-month, year only, or numeric month/year in a manually entered search. Retain the hint for exact issue/episode/date verification against ComicsBox; never rename the file or infer editorial data from its filename. Conflicting multiple dates require correction. No generic automatic fallback to an unverified edition.
+- Existing cache entries, manual search preferences, storage/migration format, offline behavior and Bookshelf settings are unchanged. Existing manual searches retain priority. The Arthur King missing-synopsis case is not changed by this patch.
+- 87 local test groups in 13 suites passed (seven new); Lua syntax checked. Beta.9 device tests confirmed migrated and newly created offline cache, diagnostics, manual preferences and Wi-Fi cancellation. Beta.10 device validation and isolated on-device undo remain pending. Stable stays v1.4.1.
 
 ### Changes in v1.4.2-beta.9
 - Diagnostics distinguishes opening a per-file cache entry, shared series cache, an online search, and a failed online search falling back to cache. Historical GET statistics and saved search dates are explicitly labelled, not presented as new requests. A migrated file is matched against the last completed journal by exact destination path; identical and subsequently changed results are distinguished. Original and destination paths are shown when known.
@@ -107,6 +112,11 @@ BookInfo IT cerca **voti pubblici, trama in italiano, titolo e autore verificati
 - È richiesto `curl` con verifica TLS dei certificati e del nome host. Il plugin non disattiva la verifica TLS; se manca curl, le ricerche online non vengono effettuate.
 - Storefront: `main` contiene la stabile v1.4.1; `develop` è destinato alle beta: selezionalo in Storefront, esegui il pull e riavvia KOReader. Per usare la stabile, seleziona la release stabile in Versioni, installala e riavvia KOReader. L'aggiornamento da branch e l'installazione della precedente release v1.4.0 sono stati verificati sul Kindle di prova.
 - Se il Wi-Fi è disattivato, la nuova ricerca e la verifica esplicita di Hardcover chiedono conferma prima della connessione. La consultazione della cache e dei metadati locali non richiede rete.
+
+### Novità della 1.4.2 Beta.10
+- Nei fumetti numerati con sottotitolo, separa la data finale esplicita (mese italiano e anno, AAAA-MM, solo anno, MM/AAAA nella ricerca manuale). La data è un indizio da verificare su ComicsBox insieme a collana, numero e sottotitolo; non è copiata automaticamente nei metadati. Più date richiedono correzione. Nessun fallback automatico generico verso un'edizione non verificata.
+- File, cache esistente, preferenze manuali, registro migrazione e impostazioni Bookshelf invariati. Le ricerche manuali salvate hanno priorità. Nessuna modifica all'estrazione della sinossi di Arthur King.
+- 87 gruppi di test in 13 suite locali (7 nuovi); sintassi Lua verificata. Beta.9 collaudata sul Kindle per cache migrata e nuova, diagnostica e annullamento Wi-Fi. Restano da verificare Beta.10 e il ripristino su un file di prova. Stabile pubblicata invariata (1.4.1).
 
 ### Novità della 1.4.2 Beta.9
 - Diagnostica: indica se la scheda è stata aperta da cache locale, cache condivisa della serie, ricerca online o cache dopo ricerca online fallita. Distingue le statistiche storiche (GET, riutilizzi, durata) dalle richieste dell'apertura corrente. Per l'ultima migrazione completata riporta percorso precedente e nuovo, distinguendo la copia identica al registro da una scheda modificata successivamente.

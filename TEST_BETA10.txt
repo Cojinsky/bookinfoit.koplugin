@@ -1,0 +1,118 @@
+BookInfo IT 1.4.2 Beta.10 — 24/12/2026
+Test locali con texlua, risposte e filesystem simulati; nessuna richiesta reale ai provider.
+87 gruppi PASS / 13 suite. Sintassi Lua verificata con texluac -p.
+Collaudo Beta.10 su Kindle ancora da eseguire.
+
+=== test_beta141.lua ===
+PASS: bounded discovery reuse, detail revalidation, forced refresh and TTL
+PASS: no retained throttling or challenge pages; deterministic 404 reuse
+PASS: cached issue identity saves discovery, wrong issue rejected
+PASS: verified editorial display preserves month/year precision and no inferred day
+PASS: discovery memory and entry limits
+PASS: verified incomplete comic opens immediately; other incomplete cache retains online retry
+PASS: ComicsBox HTTP 202 suppresses additional issue and index requests
+PASS: verified cached Italian synopsis URL avoids search-engine discovery
+
+=== test_beta141b2.lua ===
+PASS: structured underscore filename preserves exact issue and subtitle
+PASS: archive identity preserves explicit title and author
+PASS: unknown and invalid technical signatures left unchanged
+PASS: verified source determines edition date, not archive date
+PASS: wrong issue, subtitle and publisher rejected
+PASS: structured archive discovery resolves exact alphabetical series and issue
+
+=== test_beta142.lua ===
+PASS: verified publisher, month/year and source displayed with consistent bullet labels
+PASS: missing fields omitted, year-only precision preserved
+PASS: invalid dates and unverified edition fields are not displayed
+
+=== test_beta142b10.lua ===
+PASS: named Italian months, case, numeric month/year, ISO and year-only normalize to exact issue/episode and retained date hint
+PASS: invalid dates, unknown qualifiers, conflicting dates and unnumbered titles remain untouched; legacy scan-credit pattern preserved
+PASS: full and short metadata titles recover date only with exact identity; local conflicts, explicit qualifiers, novels and manga preserved
+PASS: actual provider orchestration discovers issue 425 outside catalogue page, verifies title/author/publication date with two GETs and no fabricated rating
+PASS: wrong issue/subtitle/month/year or absent/unparseable editorial date rejected; generic sources not used to substitute an edition
+PASS: actual source supplies month for year-only query; unknown publisher remains absent
+PASS: real offline-open uses newly verified result and leaves stored manual query, original path and cache intact
+
+=== test_beta142b3.lua ===
+PASS: episode-only titles recover distinct Nick Raider series/issue/year without changing authors
+PASS: general structured filename support, not specific to one comic or author; archive date excluded
+PASS: consistent ComicInfo title, series and padded number support recovery
+PASS: contradictory ComicInfo prevents filename-derived enrichment
+PASS: mismatched, explicitly qualified, ambiguous, novel and manga identities are not altered by the new rule
+PASS: automatic alphabetical catalogue identifies both issues, distinct plots and dates, no search engine or fabricated rating
+PASS: wrong issue, editorial year and episode rejected
+PASS: two verified issue caches reopen separately offline, without search or Wi-Fi
+PASS: old automatic query can recover on refresh; stored manual title/URL are preserved
+
+=== test_beta142b4.lua ===
+PASS: prefixed Nick Raider issue and unprefixed counterpart recover same verified search candidate, retain local author
+PASS: generic upper-case prefix and whitespace, CBR, padded number and year, no series-specific rule
+PASS: conflicting or missing identity fields, folder or local title reject prefix recovery
+PASS: no arbitrary stripping, repeated markers or removal of a genuine series initial
+PASS: corrected candidate resolves exact third issue, publisher/date/plot, without search-engine discovery
+PASS: remote mismatch still rejected for issue, year and subtitle after prefix recovery
+
+=== test_beta142b5.lua ===
+PASS: structured Disney CBR filename, scan credits omitted, local short title restores hints
+PASS: other Disney names normalize only for known technical markers and valid month; ComicInfo conflict rejected
+PASS: exact historical aliases and bounded issue range; different publication, subtitle, publisher rejected
+PASS: catalogue isolates exact numbered block, checks month/year, rejects duplicate or wrong series and adjacent issues
+PASS: experimental INDUCKS parser requires exact issue/date, explicitly labelled table and story rows; cover, unrelated links, unknown markup excluded
+PASS: combined verified bibliography and separate story index; no synthetic rating, author, or description; only two GET calls
+PASS: single-source fallbacks and total failure; conflicting catalogues refuse identity and index
+PASS: cached source validation, no untrusted catalogue URL or false story index
+PASS: real perform saves verified partial anthology, skips book enrichment, reopens offline and online without any new request
+PASS: same-query failed refresh preserves whole verified cache including scalar source/title and index
+
+=== test_beta142b6.lua ===
+PASS: real-layout numbered issue link discovered dynamically, duplicate identical link allowed, distinct/foreign/wrong links rejected
+PASS: live-layout exact heading, issue group breadcrumb, date, explicit publisher and page count; wrong issue/date/group/publisher or conflicting fields rejected
+PASS: missing editorial values are not invented
+PASS: full lookup survives Anubis, obtains verified issue metadata with three GETs, does not treat cover as story or fabricate plot/rating
+PASS: detail cache requires exact issue number and pinned source URL
+PASS: independent archive fallback for exact caption; adjacent, incomplete and conflicting dates rejected; date-only provenance
+PASS: verified INDUCKS index remains separate; conflicting sources fail closed
+PASS: real plugin persists verified issue; offline/online reopen zero new requests, no Wi-Fi wake; failed refresh preserves cache and respects source cooldown
+
+=== test_beta142b7.lua ===
+PASS: localized Italian challenge recognized, ordinary story text not treated as challenge
+PASS: issue accordion isolates titles and role-specific credits, ignores cover/unrelated or mismatched panels
+PASS: verified alternate Paperino index and source provenance; no index if cache URL mismatches
+PASS: three historical series resolved by numbered group link; strict group, number, date, missing/ambiguous pages
+PASS: historical issue without year or outside supported range does not query generic catalogs
+PASS: official Topolino exact issue/date, separate story section and deduplication; no inferred publisher; wrong source rejected
+PASS: actual plugin localized challenge cooldown, cached index/credits reopen offline, failed refresh preserves verified data
+
+=== test_beta142b8.lua ===
+PASS: preview maps exact nested filenames (including Unicode), cache, manual-only and automatic-only preferences; no writes
+PASS: source-present, absent, conflicting, case-colliding, symlink, traversal and unreadable files skipped; prefix boundary respected
+PASS: custom disjoint Kindle roots, missing old directory, no system/overlapping/relative destinations
+PASS: confirmed migration copies complete nested cache/preferences to new keys, keeps originals/other settings, no overwrite and idempotent rerun
+PASS: persistent undo removes only unchanged copies whose original remains identical; later refresh/manual changes and missing originals preserved
+PASS: stale preview aborts before any write; interrupted cross-settings migration can be undone after restart, original cache intact
+PASS: invalid journal cannot redirect or delete another path
+PASS: actual filesystem staging, checked readback, atomic rename, corrupt staging and failed rename leave live cache intact; temporary files cleaned
+PASS: actual plugin menu/confirmation/undo, persistent settings and reopening migrated records offline after a simulated restart without network
+
+=== test_beta142b9.lua ===
+PASS: named preview groups cover all associations with exact case/Unicode; only paths and statuses, no data writes
+PASS: persistent historical report distinguishes later filesystem changes, keeps all disposition categories and never prints content or credentials
+PASS: legacy Beta.8 journal remains readable and migration provenance is exact; changed records and pending/undone journals are not claimed as original copies
+PASS: real offline-open dialog captures access mode, old GET counts and migrated-path provenance; edited data accurately labeled
+PASS: online success, failed online fallback, shared-series cache and unspecified calls never falsely claim an offline per-file opening
+PASS: actual report-menu action is read-only and old journal remains reversible after viewing; original data retained
+
+=== test_beta2.lua ===
+PASS: DDG HTTP 202 shared cooldown and diagnostic, no repeated search-engine requests
+PASS: Goodreads HTTP 202 stops discovery and does not fabricate a rating
+PASS: source publisher/date without filename hints; unknown publisher and conflicting hints not promoted
+PASS: Hardcover distinct redacted HTTP, TLS and connection diagnoses
+PASS: Hardcover transport reports real status, token excluded from argv, TLS retained and temporary files cleaned
+PASS: cache offline, Hardcover confirmation/cancel and direct connected action
+PASS: Aggiorna keeps previous panel open until consent/network callback
+
+=== test_transport.lua ===
+PASS: verified HTTPS command, actual HTTP failures, no retry, truncation, size limit, invalid URL and missing curl
+

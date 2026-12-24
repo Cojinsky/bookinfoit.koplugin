@@ -314,13 +314,62 @@ local function comicPublisher(name)
     if ({[" disney "]=true,[" disney italia "]=true,[" walt disney company italia "]=true})[norm(name)] then return "Disney Italia" end
     return name
 end
+local months={"gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"}
+-- A terminal, explicit publication-date qualifier is only a hint, never a
+-- title component or a verified date. Require a numbered issue with an
+-- explicit episode separator; do not strip years from ordinary book titles.
+local function dateSuffix(t)
+    local base,value=t:match("^(.-)%s+%(([^()]*)%)%s*$")
+    if not base then base,value=t:match("^(.-)%s+%[([^%[%]]*)%]%s*$") end
+    if not base then return end
+    value=trim(value:lower():gsub("%s+"," "))
+    local year,month=value:match("^(%d%d%d%d)%-(%d%d)$")
+    if not year then month,year=value:match("^(%d%d?)/(%d%d%d%d)$") end
+    if not year then
+        local word,y=value:match("^(%a+)%s+(%d%d%d%d)$")
+        if word then
+            for i,m in ipairs(months) do if word==m then year,month=y,tostring(i);break end end
+        end
+    end
+    if not year then year=value:match("^(%d%d%d%d)$") end
+    if not year or tonumber(year)<1900 or tonumber(year)>2100 then return end
+    if month then
+        month=tonumber(month)
+        if month<1 or month>12 then return end
+        month=string.format("%02d",month)
+    end
+    return trim(base),year,month
+end
+local function numberedEpisode(base)
+    local series,issue,episode=M.comicIssue(base)
+    if not series or not issue or not episode or #episode<3 then return false end
+    return not not (base:match("%s+%d+%s+[%-%|:]%s*%S") or base:match("%s+#%s*%d+%s*[%-%|:]%s*%S") or base:match("%s+[Nn]%.%s*%d+%s*[%-%|:]%s*%S"))
+end
+function M.issueDate(title)
+    local base,year,month=dateSuffix(trim(title or ""))
+    -- Do not discard qualifiers appended to an already dated title.
+    if not base or dateSuffix(base) or not numberedEpisode(base) then return end
+    return base,year,month
+end
+function M.repeatedIssueDates(title)
+    local base,count=trim(title or ""),0
+    while true do
+        local before=dateSuffix(base)
+        if not before then break end
+        count=count+1;base=before
+    end
+    return count>1 and numberedEpisode(base)
+end
 function M.cleanComicTitle(title)
     local t=trim(title or "")
+    if M.repeatedIssueDates(t) then return t end
+    t=M.issueDate(t) or t
     local technical=false
     t=t:gsub("%s*%[[Aa]%d+%]%s*$", "")
     t=t:gsub("%s*%[([^%[%]]*)%]",function(x)
         local v=trim(x:lower())
-        if v:match("^%d%d%d%d%-%d%d$") or v=="ita" or v=="eng" or v=="c2c" or v=="digital" or v=="scan" or v=="retail" then technical=true; return " " end
+        local y,m=v:match("^(%d%d%d%d)%-(%d%d)$")
+        if (y and tonumber(y)>=1900 and tonumber(y)<=2100 and tonumber(m)>=1 and tonumber(m)<=12) or v=="ita" or v=="eng" or v=="c2c" or v=="digital" or v=="scan" or v=="retail" then technical=true; return " " end
         if technical and not v:match("%d") then return " " end
         return " ["..x.."]"
     end)
@@ -378,10 +427,15 @@ function M.comicFilename(title)
     if front and #trim(front)>1 and tonumber(n)>0 and tonumber(n)<=9999
         and not (tonumber(n)>=1900 and tonumber(n)<=2100) then
         local episode,y,tag=sub:match("^(.-)%s+%((%d%d%d%d)%)%s+[Bb][Yy]%s+([%w_%.%- ]+)$")
-        if not episode then episode,y=sub:match("^(.-)%s+%((%d%d%d%d)%)$") end
         if episode and #trim(episode)>2 and tonumber(y)>=1900 and tonumber(y)<=2100 then
             return trim(front).." # "..tonumber(n).." | "..trim(episode).." ["..y.."]",
                 "Identità fumetto: collana, numero, sottotitolo e anno distinti dal nome del file; scheda da verificare."
+        end
+        local bare,year,month=M.issueDate(t)
+        if bare then
+            local series,issue,subtitle=M.comicIssue(bare)
+            return series.." # "..issue.." | "..subtitle.." ["..year..(month and "-"..month or "").."]",
+                "Identità fumetto: collana, numero, sottotitolo e data distinti dal nome del file; scheda da verificare."
         end
         -- Without the year/scan-credit signature, only a clearly padded issue is
         -- normalized. A genuine book title such as "1984 - Romanzo" stays unchanged.
@@ -389,6 +443,12 @@ function M.comicFilename(title)
             return trim(front).." # "..tonumber(n).." | "..trim(sub),
                 "Identità fumetto: collana, numero e sottotitolo distinti dal nome del file; scheda da verificare."
         end
+    end
+    local bare,year,month=M.issueDate(t)
+    if bare then
+        local series,issue,subtitle=M.comicIssue(bare)
+        return series.." # "..issue.." | "..subtitle.." ["..year..(month and "-"..month or "").."]",
+            "Identità fumetto: collana, numero, sottotitolo e data distinti dal nome del file; scheda da verificare."
     end
     return title
 end
@@ -656,15 +716,15 @@ local function afterHeading(html)
     return e and M.clean(html:sub(e+1)) or ""
 end
 local function comicHints(title)
-    local ed,year,month
-    year,month=(title or ""):match("%[(%d%d%d%d)%-(%d%d)%]")
+    local ed
+    local _,year,month=M.issueDate(title)
+    if not year then year,month=(title or ""):match("%[(%d%d%d%d)%-(%d%d)%]") end
     if not year then year=(title or ""):match("%[(%d%d%d%d)%]%s*$") end
     for x in (title or ""):gmatch("%(([^()]*)%)") do
         local l=x:lower(); if l:find("publishing",1,true) or l:find("editore",1,true) or l:find("edizioni",1,true) or l:find("comics",1,true) or l=="bao" or comicPublisher(x)=="Disney Italia" then ed=comicPublisher(x) end
     end
     return ed,year,month
 end
-local months={"gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"}
 -- Some anthologies have a real editorial synopsis directly after publisher
 -- and issue date, but no linked (script) credits. Only accept that layout if
 -- series + issue have already been independently verified and the synopsis
@@ -769,7 +829,18 @@ function M.comicsPage(html,title,author,hints)
     local month_index
     if m then for i,v in ipairs(months) do if m:lower()==v then month_index=i end end end
     local publisher_key=pub and trim(norm(pub)) or ""
+    local _,hint_year,hint_month=M.issueDate(hints)
     local known={["sergio bonelli editore"]=true,["panini comics"]=true,["bao publishing"]=true,["acme comics"]=true,["star comics"]=true}
+    if hint_year then
+        local publisher_label=known[publisher_key] or (ed and norm(comicPublisher(pub or ""))==norm(ed))
+        for _,marker in ipairs({"editore","edizioni","comics","publishing","disney"}) do
+            if has(" "..publisher_key.." "," "..marker.." ") then publisher_label=true end
+        end
+        if not pub or not month_index or #pub>100 or pub:match("%d") or not y
+            or not publisher_label then return nil,"data editoriale non verificabile" end
+        if y~=hint_year then return nil,"anno non corrispondente" end
+        if hint_month and string.format("%02d",month_index)~=hint_month then return nil,"mese non corrispondente" end
+    end
     if pub and month_index and tonumber(y)>=1900 and tonumber(y)<=2100
         and #pub<=100 and not pub:match("%d")
         and (known[publisher_key] or (ed and norm(comicPublisher(pub))==norm(ed))) then
@@ -777,6 +848,8 @@ function M.comicsPage(html,title,author,hints)
         if year and y~=year then return nil,"anno non corrispondente" end
         if month and string.format("%02d",month_index)~=month then return nil,"mese non corrispondente" end
         edition={publisher=pub,date=y.."-"..string.format("%02d",month_index)}
+    elseif hint_year then
+        edition={date=y.."-"..string.format("%02d",month_index)}
     elseif ed or year then
         edition={publisher=ed,date=year and (year..((month and months[tonumber(month)]) and "-"..month or ""))}
     end
@@ -977,6 +1050,10 @@ function M.validPlotURL(u)
 end
 function M.lookup(book,fetch,json)
     local result={title=book.title,author=book.author,at=os.time(),notes={}}
+    if book.comic and M.repeatedIssueDates(book.title) then
+        result.notes[1]="Albo con più date nel titolo: specificare una sola data in Modifica ricerca."
+        return result
+    end
     local search_title=book.comic and M.cleanComicTitle(book.title) or book.title
     local query=search_title.." "..(book.author or "")
     local ddg_blocked=book.skip_ddg or false
@@ -1301,6 +1378,10 @@ function M.lookup(book,fetch,json)
         end
         if result.description and result.rating then return result end
         if manual_comic or book.manual_rating_url or (result.comic_identity_url and M.comicIssue(search_title)) then return result end
+        if book.comic and M.issueDate(book.title) and not book.anime_url then
+            result.notes[#result.notes+1]="Albo con data nel titolo: edizione non verificata; fonti generiche sospese per evitare corrispondenze con altre edizioni."
+            return result
+        end
     end
     for _,source in ipairs(M.sources) do
         if not manual_qlibri or source[1]=="QLibri" then

@@ -47,7 +47,7 @@ function M.normalize(file,title,author,xml,P)
                 -- title equals the stripped filename identity (case/space only).
                 -- No fuzzy match, no overwrite of explicitly supplied qualifiers.
                 local clean=P.cleanComicTitle(normalized)
-                if clean~=normalized and trim(t):lower()==trim(clean):lower() then
+                if clean~=normalized and not P.issueDate(normalized) and trim(t):lower()==trim(clean):lower() then
                     return normalized,a,'Identità fumetto: dati editoriali recuperati dal nome originale, coerenti con il titolo dei metadati; scheda da verificare.'
                 end
                 -- ComicInfo/KOReader often exposes just the episode title.
@@ -56,13 +56,19 @@ function M.normalize(file,title,author,xml,P)
                 -- case and whitespace) and ComicInfo does not contradict it.
                 local series,issue,episode=P.comicIssue(clean)
                 local function same(x,y) return trim(x):lower()==trim(y):lower() end
+                local dated_equivalent=false
+                if P.issueDate(normalized) then
+                    local ts,tn,te=P.comicIssue(t)
+                    dated_equivalent=ts and tn==issue and same(ts,series) and same(te,episode)
+                end
                 if series and issue and episode and episode~='' and clean:match('%s+#%s*%d+%s*|%s*%S')
-                    and same(t,episode) then
+                    and (same(t,episode) or dated_equivalent) then
                     local xmlseries,xmlnumber,xmltitle=trim(xml.series),trim(xml.number),trim(xml.title)
                     local conflict=(xmlseries~='' and not same(xmlseries,series))
                         or (xmlnumber~='' and (not xmlnumber:match('^%d+$') or tonumber(xmlnumber)~=issue))
                         or (xmltitle~='' and not same(xmltitle,episode) and not same(xmltitle,clean)
-                            and not same(xmltitle,normalized) and not same(xmltitle,stem))
+                            and not same(xmltitle,normalized) and not same(xmltitle,stem)
+                            and not (dated_equivalent and same(xmltitle,t)))
                     if conflict then
                         -- A leading ø/Ø was observed on a real structured CBZ
                         -- filename. It can also be a meaningful series letter:

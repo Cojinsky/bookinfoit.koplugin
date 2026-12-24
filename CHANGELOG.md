@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.2-beta.10 — Development (2026-12-24)
+
+- Normalize explicit date-qualified numbered comic titles, preserve the date as an edition hint, verify the leading editorial date on ComicsBox, reject ambiguous multiple date qualifiers and avoid generic automatic edition substitution.
+- Preserve manual query priority, existing cache, migration/undo and metadata behavior.
+- 87 local regression test groups across 13 suites passed, seven new; syntax checked. Beta.9 device validation passed for cache, online search with manual correction, diagnostics and Wi-Fi cancellation; Beta.10 and on-device undo remain pending. Stable unchanged.
+
 ## v1.4.2-beta.9 — Development (2026-12-24)
 
 - Per-window cache/online/fallback diagnostics; label historical GET statistics and dates. Exact last-migration provenance and distinguish unchanged from subsequently modified entries.

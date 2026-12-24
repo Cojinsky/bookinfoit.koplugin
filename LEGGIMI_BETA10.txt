@@ -1,0 +1,50 @@
+BOOKINFO IT 1.4.2 BETA.10 — 24 dicembre 2026
+Ultima candidata alla stabile; aggiornamento dalla Beta.9.
+
+INSTALLAZIONE
+1. Backup di KOReader e delle impostazioni.
+2. Aggiorna dal ramo develop di Storefront quando disponibile, oppure
+   estrai e sovrascrivi la sola cartella bookinfoit.koplugin in
+   koreader/plugins/. Non estrarre tutto lo ZIP in plugins.
+3. Riavvia KOReader: Voto e trama (IT) deve mostrare 1.4.2 Beta.10.
+   Non ripetere la migrazione documents -> Libri e non cancellare la cache.
+
+NOVITÀ
+I titoli di albi numerati con sottotitolo e data finale esplicita, come
+Nathan Never 425 - I Cybernauti (Ottobre 2026).cbz, vengono interpretati
+come collana, numero, sottotitolo e data (anno/mese separati).
+Riconosciuti tutti i mesi italiani, [AAAA-MM], (AAAA-MM), (AAAA)
+e (MM/AAAA) nella ricerca manuale (slash non ammessa nei nomi di file).
+La data del nome file è un indizio, non un dato editoriale verificato:
+ComicsBox deve riportare la stessa collana, numero, sottotitolo e data.
+Non rinomina file né riscrive metadati, preferenze o cache esistenti.
+Date improprie, qualificatori sconosciuti e più date non sono interpretati
+come una singola data valida. Se l'edizione non è verificabile non si
+prova a sostituirla automaticamente con una sinossi di un'altra edizione.
+Le ricerche manuali già salvate restano prioritarie.
+
+COLLAUDO SU KINDLE
+A. Wi-Fi spento: apri Nick Raider #2, Vinland Saga vol.1 e Nathan Never
+   #425 (già verificati). Diagnostica: Cache locale, nessuna nuova
+   richiesta Internet. Non premere Aggiorna.
+B. Verifica vera della correzione: scegli un NUOVO fumetto non ancora
+   cercato, con nome file del tipo "Collana 123 - Episodio (Mese AAAA).cbz".
+   Non usare un titolo con una ricerca manuale già salvata, perché
+   questa nasconderebbe la nuova normalizzazione.
+   1. Apri Voto e trama; autorizza il Wi-Fi.
+   2. NON usare Modifica ricerca. Atteso: titolo e data separati, trama
+      verificata se la scheda contiene la sinossi e i dati coincidono.
+   3. Apri Fonti e diagnostica; verifica fonte e data editoriale.
+   4. Spegni Wi-Fi, riavvia KOReader; riapri la stessa scheda senza
+      Aggiorna. Atteso: cache locale, nessuna nuova richiesta.
+   5. Se la fonte manca o rifiuta la scheda, invia la diagnostica.
+C. Dettaglio ultima migrazione deve restare leggibile; non rifarla.
+   Il ripristino dell'ultima migrazione è verificato in test simulati,
+   non ancora su Kindle. Non annullare la migrazione reale per testarlo.
+
+LIMITI E STATO
+87 gruppi di test in 13 suite locali, 7 nuovi; sintassi Lua controllata.
+Non ancora collaudata su Kindle. La Beta.9 ha superato i test offline
+e di migrazione sul dispositivo. Arthur King #1 non aveva una sinossi
+riconosciuta: questa beta non modifica l'estrazione delle sinossi.
+La stabile pubblicata rimane 1.4.1.

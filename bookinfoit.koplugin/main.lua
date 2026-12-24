@@ -572,7 +572,7 @@ function BookInfoIT:show(file,r,refresh,access)
         {{text="Fonti e diagnostica",callback=function() self:diagnostics(r,file,access) end},{text="Verifica Hardcover",callback=function() self:checkHardcover(file,r) end}},
         {{text="Chiudi",callback=close}}
     }
-    local title="Voto e trama (IT) · 1.4.2 Beta.9"
+    local title="Voto e trama (IT) · 1.4.2 Beta.10"
     local ok,view=pcall(NV.new,file,r,buttons,self.ui,V,title)
     dlg=ok and view or TextViewer:new{title=title,text=table.concat(lines,"\n"),buttons_table=buttons}
     if not ok then logger.warn("BookInfo IT native view:",view) end
@@ -740,7 +740,7 @@ function BookInfoIT:perform(file,book)
     if r.ddg_limited_at then self.ddg_limited_at=r.ddg_limited_at;self.ddg_limited_reason=r.ddg_limited_reason end
     -- Keep Italian synopsis from 1.2.6. Supplemental catalogs provide only authors and public ratings.
     if same and (not r.author or r.author=="") and previous.author and previous.author~="" then r.author,r.author_source=previous.author,previous.author_source end
-    if not r.anthology then
+    if not r.anthology and not (book.comic and (P.repeatedIssueDates(book.title) or (P.issueDate(book.title) and not r.comic_identity_url and not book.anime_url))) then
     local token=self:hardcoverToken();local client=token and HC.client(token,j,lfs)
     if not token and (not r.rating or not r.author or r.author=="") then r.notes[#r.notes+1]="Hardcover: token non disponibile in BookInfo IT (configura nelle impostazioni del plugin)." end
     local hardcover=client and function(q) return C.hardcover(q,client) end
