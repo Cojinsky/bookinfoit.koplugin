@@ -1,6 +1,6 @@
 # BookInfo IT for KOReader
 
-**Development build: v1.4.2-beta.7 — testing only. Stable release: v1.4.1.**
+**Development build: v1.4.2-beta.8 — testing only. Stable release: v1.4.1.**
 
 BookInfo IT is a KOReader plugin for retrieving book, manga and comic metadata, Italian synopses and public ratings. It works with local files and offers optional Bookshelf integration.
 
@@ -31,6 +31,13 @@ BookInfo IT is a KOReader plugin for retrieving book, manga and comic metadata, 
 
 ### Storefront
 The `main` branch contains stable v1.4.1. The `develop` branch is for testing builds; select it in Storefront branch tracking, pull and restart KOReader. To use the stable version, select the stable release in Storefront Versions, install it, and restart KOReader. Branch updates and installation of the earlier v1.4.0 release were verified on the test Kindle. No unofficial updater is bundled.
+
+### Changes in v1.4.2-beta.8
+- New offline **Migra cache / cambio cartella** menu in BookInfo IT. The default route is `/mnt/us/documents` → `/mnt/us/libri`; custom disjoint Kindle library paths are supported.
+- Move the books first with filenames and relative subfolders unchanged (retain each book's sidecar, and do not delete the original Kindle documents folder). Review the preview and confirm. Only destination files that exist at the identical relative path, with the old file absent, receive a copy of their old cache entry and manual/automatic query preferences. The old associations remain untouched. Existing destination data, case collisions, missing files, source files still present, symlinks and unsafe paths are skipped. The legacy cache lacks file fingerprints: the user must ensure files are the same editions; no fuzzy title/filename-only matching is attempted.
+- Settings are staged, checked and atomically replaced individually; a persistent journal allows undo of the most recent migration, including an interrupted one. Undo removes only unchanged copies whose original remains identical. Later edits and refreshed destination records are retained. The next migration replaces the previous undo journal; existing original entries are kept.
+- No network, book-file changes, thumbnail/index rebuild or metadata writes are performed by migration. KOReader home folder, Bookshelf shelves, reading statistics, other plugins and temporary search failures are not migrated by this function.
+- 74 local test groups across eleven suites passed, including filesystem staging, simulated failure recovery, cache/preference persistence and offline reopening. Device validation remains required.
 
 ### Changes in v1.4.2-beta.7
 - Recognize the Italian anti-bot heading "Controllo se sei un robot" as an access challenge, not an issue mismatch; keep the existing five-minute source cooldown without bypass attempts.
@@ -94,6 +101,13 @@ BookInfo IT cerca **voti pubblici, trama in italiano, titolo e autore verificati
 - È richiesto `curl` con verifica TLS dei certificati e del nome host. Il plugin non disattiva la verifica TLS; se manca curl, le ricerche online non vengono effettuate.
 - Storefront: `main` contiene la stabile v1.4.1; `develop` è destinato alle beta: selezionalo in Storefront, esegui il pull e riavvia KOReader. Per usare la stabile, seleziona la release stabile in Versioni, installala e riavvia KOReader. L'aggiornamento da branch e l'installazione della precedente release v1.4.0 sono stati verificati sul Kindle di prova.
 - Se il Wi-Fi è disattivato, la nuova ricerca e la verifica esplicita di Hardcover chiedono conferma prima della connessione. La consultazione della cache e dei metadati locali non richiede rete.
+
+### Novità della 1.4.2 Beta.8
+- Menu **Migra cache / cambio cartella**: percorso predefinito da `/mnt/us/documents` a `/mnt/us/libri`, oppure percorsi personalizzati disgiunti nella memoria Kindle.
+- Spostare prima i libri mantenendo identici nomi e sottocartelle relative. L'anteprima non scrive nulla. Dopo conferma, copia nella nuova posizione solo le associazioni prive di conflitti (voti, trame, fonti, indici, crediti e preferenze di ricerca manuale/automatica), conservando le originali. Se l'originale è ancora presente, il nuovo file manca o esiste già una cache diversa, salta il libro. Sono esclusi symlink e percorsi non sicuri. La cache precedente non contiene impronte dei file: è necessario verificare che siano davvero gli stessi libri/edizioni.
+- Scrittura delle impostazioni tramite file temporanei verificati e sostituzione atomica per file. **Annulla ultima migrazione** rimuove solo le copie non modificate con originale ancora identico; può recuperare una migrazione interrotta. Il registro riguarda la migrazione più recente.
+- Nessun accesso Internet o modifica di libri, metadati, progressi, cartella HOME o impostazioni Bookshelf. I dati dei plugin diversi da BookInfo IT e gli esiti temporanei delle ricerche fallite non vengono migrati.
+- 74 gruppi di test in 11 suite simulate (9 nuovi); verifiche locali di scrittura, interruzione, ripristino e riapertura offline. Da collaudare sul Kindle.
 
 ### Novità della 1.4.2 Beta.7
 - Riconosce la verifica anti-bot in italiano di INDUCKS e rispetta la pausa di cinque minuti per fonte, senza tentare aggiramenti.
