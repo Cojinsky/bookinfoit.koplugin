@@ -116,33 +116,37 @@ function M.plan(maps,src,dst,fs)
     local list={}
     for p in pairs(all) do list[#list+1]=p end
     table.sort(list)
-    local out={source=s,target=d,items={},found=#list,ready=0,already=0,conflict=0,missing=0,source_present=0,unsafe=0,cached=0,preferences=0}
+    local out={source=s,target=d,items={},rows={},found=#list,ready=0,already=0,conflict=0,missing=0,source_present=0,unsafe=0,cached=0,preferences=0}
     for _,p in ipairs(list) do
         local new=d..p:sub(#s+1)
         local oldv,newv=values(maps,p),values(maps,new)
         local safe=path(p,false) and path(new,false)
         for k,v in pairs(oldv) do if not valid(k,v) then safe=false end end
         local lower=new:lower()
-        if not safe then out.unsafe=out.unsafe+1
-        elseif counts[lower]>1 or (occupied[lower]~=nil and occupied[lower]~=new) then out.conflict=out.conflict+1
+        local status
+        if not safe then status="unsafe"
+        elseif counts[lower]>1 or (occupied[lower]~=nil and occupied[lower]~=new) then status="conflict"
         else
             local destKind,sourceKind=kind(fs,new),kind(fs,p)
-            if destKind=="error" or sourceKind=="error" then out.unsafe=out.unsafe+1
-            elseif destKind=="missing" then out.missing=out.missing+1
-            elseif destKind~="file" then out.unsafe=out.unsafe+1
+            if destKind=="error" or sourceKind=="error" then status="unsafe"
+            elseif destKind=="missing" then status="missing"
+            elseif destKind~="file" then status="unsafe"
             elseif not empty(newv) then
-                if equal(oldv,newv) then out.already=out.already+1 else out.conflict=out.conflict+1 end
+                status=equal(oldv,newv) and "already" or "conflict"
             elseif sourceKind~="missing" then
                 -- If also copied rather than moved, the files may differ.
                 -- Do not hash large comic archives or guess their identity.
-                out.source_present=out.source_present+1
+                status="source_present"
             else
-                out.ready=out.ready+1
+                status="ready"
                 if oldv.entries then out.cached=out.cached+1 end
                 if oldv.manual_queries or oldv.automatic_queries then out.preferences=out.preferences+1 end
                 out.items[#out.items+1]={from=p,to=new,values=clone(oldv)}
             end
         end
+        out[status]=out[status]+1
+        -- Only paths and status: never include query values, tokens or content.
+        out.rows[#out.rows+1]={from=p,to=new,status=status}
     end
     return out
 end
@@ -249,7 +253,7 @@ function M.apply(owner,preview,fs,save)
     if not fresh then return nil,err2 end
     if not equal(preview,fresh) then return nil,"I file o la cache sono cambiati. Ripeti l'analisi." end
     if fresh.ready==0 then return nil,"Non ci sono associazioni da migrare." end
-    local j={version=1,phase="pending",source=fresh.source,target=fresh.target,at=os.time(),items=clone(fresh.items)}
+    local j={version=1,phase="pending",source=fresh.source,target=fresh.target,at=os.time(),items=clone(fresh.items),rows=clone(fresh.rows)}
     local new=copyMaps(old)
     for _,i in ipairs(j.items) do
         for k,v in pairs(i.values) do new[k][i.to]=clone(v) end
@@ -263,6 +267,98 @@ function M.apply(owner,preview,fs,save)
         return nil,"Scrittura non completata. Le associazioni originali sono conservate. Usa 'Annulla ultima migrazione' se il registro indica una migrazione interrotta."
     end
     return {copied=fresh.ready,cached=fresh.cached,preferences=fresh.preferences}
+end
+
+-- Read-only report helpers. Version-1 journals from Beta.8 have items but
+-- no rows for skipped files; never present a reconstructed list as historical.
+local categories={
+    {"ready","Da copiare"},
+    {"already","Già presenti"},
+    {"missing","File assenti nella destinazione"},
+    {"conflict","Conflitti"},
+    {"source_present","Originali ancora presenti"},
+    {"unsafe","Percorsi non sicuri o non leggibili"},
+}
+local function printable(s)
+    return (s:gsub("[%z\1-\31\127]",function(c) return string.format("\\x%02X",c:byte()) end))
+end
+local function listRows(rows,source,migrated)
+    local bins={}
+    for _,cat in ipairs(categories) do bins[cat[1]]={} end
+    for _,row in ipairs(rows) do
+        if type(row)~="table" or type(row.from)~="string" or not under(row.from,source) or not bins[row.status] then
+            return nil
+        end
+        local bin=bins[row.status];bin[#bin+1]=printable(row.from:sub(#source+2))
+    end
+    local out={}
+    for _,cat in ipairs(categories) do
+        local bin=bins[cat[1]]
+        local label=migrated and cat[1]=="ready" and "Associazioni copiate" or cat[2]
+        out[#out+1]="\n"..label.." ("..#bin..")"
+        if #bin==0 then out[#out+1]="—" else
+            for _,name in ipairs(bin) do out[#out+1]="• "..name end
+        end
+    end
+    return table.concat(out,"\n")
+end
+function M.planDetails(plan)
+    return listRows(plan.rows,plan.source,false)
+end
+function M.report(owner,fs)
+    local j,why=readJournal(owner)
+    if why then return nil,why end
+    if not j then return nil,"Nessuna migrazione registrata." end
+    local phase=({complete="completata",pending="interrotta o in corso",undone="annullamento registrato"})[j.phase]
+    local lines={"Da: "..j.source,"A: "..j.target,"Stato: "..phase}
+    if type(j.at)=="number" then lines[#lines+1]="Data migrazione: "..os.date("%d/%m/%Y %H:%M",j.at) end
+    lines[#lines+1]="\nAssociazioni previste dal registro ("..#j.items..")"
+    for _,i in ipairs(j.items) do
+        local fields={}
+        if i.values.entries then fields[#fields+1]="cache" end
+        if i.values.manual_queries then fields[#fields+1]="ricerca manuale" end
+        if i.values.automatic_queries then fields[#fields+1]="ricerca automatica" end
+        lines[#lines+1]="• "..printable(i.from:sub(#j.source+2)).." ("..table.concat(fields,", ")..")"
+    end
+    if j.phase=="complete" then
+        lines[#lines+1]="\nIl registro è completato. Eventuali modifiche successive non sono incluse nel riepilogo storico."
+    elseif j.phase=="pending" then
+        lines[#lines+1]="\nRegistro incompleto: non tutte le copie potrebbero essere presenti. Usa Annulla ultima migrazione."
+    else
+        lines[#lines+1]="\nRipristino registrato; eventuali copie modificate possono essere state conservate."
+    end
+    if type(j.rows)=="table" then
+        local detail=listRows(j.rows,j.source,j.phase=="complete")
+        if detail then
+            lines[#lines+1]="\nESITO STORICO DELL'ANALISI"..detail
+        else
+            lines[#lines+1]="\nDettaglio storico non leggibile."
+        end
+    else
+        lines[#lines+1]="\nRegistro Beta.8: i file saltati non erano registrati individualmente."
+    end
+    local maps,err=M.maps(owner)
+    local plan
+    if maps then plan,err=M.plan(maps,j.source,j.target,fs) end
+    lines[#lines+1]="\nSITUAZIONE ATTUALE (sola lettura)"
+    if plan then
+        lines[#lines+1]=M.planDetails(plan)
+    else
+        lines[#lines+1]=err or "Analisi non disponibile."
+    end
+    lines[#lines+1]="\nI percorsi elencati sono relativi alle cartelle Da/A. I file assenti possono essere stati rinominati, rimossi o spostati in altre cartelle. Nessuna ricerca online o scrittura eseguita."
+    return table.concat(lines,"\n")
+end
+-- Explicit provenance only for the last completed transaction and an exact
+-- destination key. An updated record must not be described as the old copy.
+function M.origin(owner,file,r)
+    local j=readJournal(owner)
+    if not j or j.phase~="complete" then return nil end
+    for _,i in ipairs(j.items) do
+        if i.to==file and i.values.entries then
+            return i.from,i.to,equal(i.values.entries,r)
+        end
+    end
 end
 
 function M.undoPlan(owner)

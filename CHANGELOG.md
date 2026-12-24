@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.2-beta.9 — Development (2026-12-24)
+
+- Per-window cache/online/fallback diagnostics; label historical GET statistics and dates. Exact last-migration provenance and distinguish unchanged from subsequently modified entries.
+- Persistent grouped migration outcome report for new migrations, compatibility with Beta.8 journals and separate read-only current inspection of missing/conflicting paths. No inferred historical missing list for older journals.
+- Preserve all lookup, offline, storage and undo behavior. 80 local test groups across 12 suites passed, six new. Beta.8 Kindle migration/offline validated for a verified issue; Beta.9 device verification pending. Stable unchanged.
+
 ## v1.4.2-beta.8 — Development (2026-12-24)
 
 - Offline, explicit cache migration for Kindle's documents → libri or custom disjoint /mnt/us library paths.

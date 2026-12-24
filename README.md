@@ -1,6 +1,6 @@
 # BookInfo IT for KOReader
 
-**Development build: v1.4.2-beta.8 — testing only. Stable release: v1.4.1.**
+**Development build: v1.4.2-beta.9 — testing only. Stable release: v1.4.1.**
 
 BookInfo IT is a KOReader plugin for retrieving book, manga and comic metadata, Italian synopses and public ratings. It works with local files and offers optional Bookshelf integration.
 
@@ -31,6 +31,12 @@ BookInfo IT is a KOReader plugin for retrieving book, manga and comic metadata, 
 
 ### Storefront
 The `main` branch contains stable v1.4.1. The `develop` branch is for testing builds; select it in Storefront branch tracking, pull and restart KOReader. To use the stable version, select the stable release in Storefront Versions, install it, and restart KOReader. Branch updates and installation of the earlier v1.4.0 release were verified on the test Kindle. No unofficial updater is bundled.
+
+### Changes in v1.4.2-beta.9
+- Diagnostics distinguishes opening a per-file cache entry, shared series cache, an online search, and a failed online search falling back to cache. Historical GET statistics and saved search dates are explicitly labelled, not presented as new requests. A migrated file is matched against the last completed journal by exact destination path; identical and subsequently changed results are distinguished. Original and destination paths are shown when known.
+- **Dettaglio ultima migrazione** is available under the migration menu. Lists the recorded associations with cache/manual/automatic flags, roots, timestamp and phase, grouped skipped outcomes for new migrations, and a separate read-only analysis of the current filesystem. Beta.8 journals retain the successfully planned items, not the historical skipped filenames; the current analysis can identify files missing today, but is not a reconstruction of past outcomes. No new migration is needed to view the Beta.8 report.
+- No changes to the lookup or Wi-Fi policy, cache identity, metadata writes, Bookshelf configuration or undo safeguards. No new online providers. Paths are shown locally only.
+- 80 test groups across 12 local suites passed, including six new diagnostic/report regression groups. Beta.8 received real Kindle validation for cache migration and offline reopening of a verified issue with manual query intact. Beta.9 UI and on-device undo still need validation before promoting to stable; the published stable stays v1.4.1.
 
 ### Changes in v1.4.2-beta.8
 - New offline **Migra cache / cambio cartella** menu in BookInfo IT. The default route is `/mnt/us/documents` → `/mnt/us/libri`; custom disjoint Kindle library paths are supported.
@@ -101,6 +107,12 @@ BookInfo IT cerca **voti pubblici, trama in italiano, titolo e autore verificati
 - È richiesto `curl` con verifica TLS dei certificati e del nome host. Il plugin non disattiva la verifica TLS; se manca curl, le ricerche online non vengono effettuate.
 - Storefront: `main` contiene la stabile v1.4.1; `develop` è destinato alle beta: selezionalo in Storefront, esegui il pull e riavvia KOReader. Per usare la stabile, seleziona la release stabile in Versioni, installala e riavvia KOReader. L'aggiornamento da branch e l'installazione della precedente release v1.4.0 sono stati verificati sul Kindle di prova.
 - Se il Wi-Fi è disattivato, la nuova ricerca e la verifica esplicita di Hardcover chiedono conferma prima della connessione. La consultazione della cache e dei metadati locali non richiede rete.
+
+### Novità della 1.4.2 Beta.9
+- Diagnostica: indica se la scheda è stata aperta da cache locale, cache condivisa della serie, ricerca online o cache dopo ricerca online fallita. Distingue le statistiche storiche (GET, riutilizzi, durata) dalle richieste dell'apertura corrente. Per l'ultima migrazione completata riporta percorso precedente e nuovo, distinguendo la copia identica al registro da una scheda modificata successivamente.
+- Menu **Migra cache / cambio cartella → Dettaglio ultima migrazione**: elenco nominativo con presenza di cache e preferenze, cartelle, data e stato; per le nuove migrazioni mostra gli esiti storici per categoria e, separatamente, un'analisi attuale in sola lettura. Per i registri Beta.8, che non contenevano i nomi dei file saltati, l'elenco dei file mancanti è calcolato sullo stato attuale, non dedotto come esito storico. Non occorre ripetere la migrazione.
+- Nessuna modifica alle fonti, alla politica Wi-Fi, alle regole di identità, al salvataggio dei metadati, a Bookshelf o alle protezioni del ripristino. I percorsi sono visualizzati solo sul dispositivo.
+- 80 gruppi di test in 12 suite locali (6 nuovi). Beta.8 verificata su Kindle reale per migrazione e riapertura offline di una scheda verificata con preferenze manuali conservate. Prima della stabile resta da collaudare Beta.9 sul dispositivo, incluso il ripristino su un file di prova. Stabile pubblicata invariata (1.4.1).
 
 ### Novità della 1.4.2 Beta.8
 - Menu **Migra cache / cambio cartella**: percorso predefinito da `/mnt/us/documents` a `/mnt/us/libri`, oppure percorsi personalizzati disgiunti nella memoria Kindle.
