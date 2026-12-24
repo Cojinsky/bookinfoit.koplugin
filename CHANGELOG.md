@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4.2-beta.8 — Development (2026-12-24)
+
+- Offline, explicit cache migration for Kindle's documents → libri or custom disjoint /mnt/us library paths.
+- Exact relative-path mapping of moved local books; preserve original cache, manual query and automatic preference; never overwrite existing destination data or infer edition identity from filenames alone.
+- Checked sibling-file staging and atomic replacement per settings file; persistent last-migration undo journal, partial-failure recovery; preserve modified destination entries and originals.
+- 74 test groups across 11 local suites passed; actual Kindle testing pending.
+
 ## v1.4.2-beta.7 — Development (2026-12-23)
 
 - Recognize Italian localized anti-bot verification and retain existing bounded cooldowns.

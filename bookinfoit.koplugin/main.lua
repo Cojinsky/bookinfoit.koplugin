@@ -29,6 +29,7 @@ local W=dofile(dir.."wikidata.lua")
 local F=dofile(dir.."folders.lua")
 local R=dofile(dir.."request_cache.lua")
 local Ant=dofile(dir.."anthology.lua")
+local Migration=dofile(dir.."cache_migration.lua")
 local BookInfoIT=WidgetContainer:extend{ name="bookinfoit", is_doc_only=false }
 local function message(s) UIManager:show(InfoMessage:new{text=s}) end
 -- Ask before handing a disconnected device to KOReader's network manager.
@@ -546,7 +547,7 @@ function BookInfoIT:show(file,r,refresh)
         {{text="Fonti e diagnostica",callback=function() self:diagnostics(r,file) end},{text="Verifica Hardcover",callback=function() self:checkHardcover(file,r) end}},
         {{text="Chiudi",callback=close}}
     }
-    local title="Voto e trama (IT) · 1.4.2 Beta.7"
+    local title="Voto e trama (IT) · 1.4.2 Beta.8"
     local ok,view=pcall(NV.new,file,r,buttons,self.ui,V,title)
     dlg=ok and view or TextViewer:new{title=title,text=table.concat(lines,"\n"),buttons_table=buttons}
     if not ok then logger.warn("BookInfo IT native view:",view) end
@@ -1008,12 +1009,94 @@ function BookInfoIT:choose(refresh)
     local PathChooser=require("ui/widget/pathchooser")
     UIManager:show(PathChooser:new{select_directory=false,select_file=true,show_files=true,file_filter=F.supported,onConfirm=function(f) UIManager:nextTick(function() self:open(f,nil,refresh) end) end})
 end
+-- Migration changes BookInfo IT's own settings only. No path chooser can
+-- move books: the user first transfers them, then explicitly confirms a plan.
+function BookInfoIT:migrationStore()
+    if self._bookinfoit_closed or self.busy then message("BookInfo IT è occupato. Riprova.");return false end
+    if not self.migration then
+        local ok,store=pcall(function()
+            return LuaSettings:open(DataStorage:getSettingsDir().."/bookinfoit_migration.lua")
+        end)
+        if not ok or not store then message("Registro di migrazione non disponibile.");return false end
+        self.migration=store
+    end
+    return true
+end
+local function migrationSaver(settings,data)
+    Migration.atomicReplace(settings,data,LuaSettings,lfs)
+end
+function BookInfoIT:migrationPreview(source,target)
+    if not self:migrationStore() then return end
+    local prev,why=Migration.journal(self)
+    if why then message(why);return end
+    if prev and prev.phase=="pending" then message("Migrazione interrotta. Usa 'Annulla ultima migrazione' prima di riprovare.");return end
+    local maps,err=Migration.maps(self)
+    if not maps then message(err);return end
+    local plan,err2=Migration.plan(maps,source,target,lfs)
+    if not plan then message(err2);return end
+    local summary=string.format("Da: %s\nA: %s\n\nAssociazioni nell'origine: %d\nDa copiare: %d (cache: %d; preferenze: %d)\nGià presenti: %d\nConflitti: %d\nFile assenti nella destinazione: %d\nOriginali ancora presenti: %d\nPercorsi non sicuri o non leggibili: %d",
+        plan.source,plan.target,plan.found,plan.ready,plan.cached,plan.preferences,plan.already,plan.conflict,plan.missing,plan.source_present,plan.unsafe)
+    if plan.ready==0 then
+        UIManager:show(TextViewer:new{title="BookInfo IT · Analisi migrazione",text=summary.."\n\nSposta prima i file mantenendo le sottocartelle e i nomi originali. Nessun dato modificato."})
+        return
+    end
+    local warn=prev and prev.phase=="complete" and "\nIl ripristino riguarderà solo questa nuova migrazione." or ""
+    UIManager:show(ConfirmBox:new{
+        text=summary.."\n\nCopiare solo i dati dei file già spostati, con identico percorso relativo? Verifica che siano gli stessi libri. Nessuna ricerca online; originali della cache conservati."..warn,
+        ok_text="Migra",cancel_text="Annulla",
+        ok_callback=function()
+            if not self:migrationStore() then return end
+            self.busy=true
+            local ok,result,msg=pcall(Migration.apply,self,plan,lfs,migrationSaver)
+            self.busy=false
+            if not ok then message("Migrazione non completata. Verifica spazio libero e usa 'Annulla ultima migrazione' se necessario.");return end
+            if not result then message(msg);return end
+            UIManager:show(TextViewer:new{title="BookInfo IT · Migrazione completata",text=string.format("Libri migrati: %d\nSchede in cache: %d\nPreferenze di ricerca: %d\n\nNessun libro o metadato modificato. Nessuna richiesta Internet. Le associazioni originali sono conservate.\nApri Voto e trama dei libri nella nuova cartella con Wi-Fi spento.\n\nPer annullare, usa Annulla ultima migrazione.",result.copied,result.cached,result.preferences)})
+        end,
+    })
+end
+function BookInfoIT:migrationCustom()
+    if not self:migrationStore() then return end
+    local Multi=require("ui/widget/multiinputdialog")
+    local dlg
+    dlg=Multi:new{title="BookInfo IT · Cartelle migrazione",fields={
+        {text="/mnt/us/documents",description="Cartella di origine (vecchia)"},
+        {text="/mnt/us/libri",description="Cartella di destinazione (nuova)"},
+    },buttons={{{text="Annulla",callback=function() UIManager:close(dlg) end},
+        {text="Analizza",callback=function()
+            local v=dlg:getFields();UIManager:close(dlg);self:migrationPreview(v[1],v[2])
+        end}}}}
+    UIManager:show(dlg);dlg:onShowKeyboard(true)
+end
+function BookInfoIT:migrationUndo()
+    if not self:migrationStore() then return end
+    local plan,err=Migration.undoPlan(self)
+    if not plan then message(err);return end
+    UIManager:show(ConfirmBox:new{
+        text=string.format("Annullare l'ultima migrazione?\nAssociazioni rimovibili: %d\nModificate o senza originale identico (conservate): %d\nGià assenti: %d\n\nVerranno rimosse solo le copie ancora identiche; nessun libro, dato originale o risultato aggiornato sarà eliminato.",#plan.ready,plan.skip,plan.absent),
+        ok_text="Ripristina",cancel_text="Annulla",
+        ok_callback=function()
+            if not self:migrationStore() then return end
+            self.busy=true
+            local ok,result,msg=pcall(Migration.undo,self,plan,migrationSaver)
+            self.busy=false
+            if not ok then message("Ripristino non completato. Verifica lo spazio libero e riprova.");return end
+            if not result then message(msg);return end
+            message(string.format("Ripristino completato. Copie rimosse: %d. Dati modificati conservati: %d. Già assenti: %d.",result.removed,result.skipped,result.absent))
+        end,
+    })
+end
 function BookInfoIT:addToMainMenu(menu_items)
     menu_items.bookinfoit={text="Voto e trama (IT)",sorting_hint="tools",sub_item_table={
         {text="Libro corrente / ultimo aperto",callback=function() local f=self:current(); if f then self:open(f) else self:choose() end end},
         {text="Scegli un libro",callback=function() self:choose() end},
         {text="Ricerca multipla / seleziona libri",callback=function() self:chooseBatch() end},
         {text="Hardcover: configura / disattiva",callback=function() self:configureHardcover() end},
+        {text="Migra cache / cambio cartella",sub_item_table={
+            {text="documents → libri",callback=function() self:migrationPreview("/mnt/us/documents","/mnt/us/libri") end},
+            {text="Altri percorsi",callback=function() self:migrationCustom() end},
+            {text="Annulla ultima migrazione",callback=function() self:migrationUndo() end},
+        }},
         {text="Svuota cache BookInfo IT",callback=function() UIManager:show(ConfirmBox:new{text="Eliminare solo la cache dei voti e delle trame? I metadati già salvati resteranno invariati.",ok_callback=function() self.entries={}; self.discovery_cache=R.discovery(); self.cache:saveSetting("entries",{}); self.cache:flush(); message("Cache svuotata.") end}) end}
     }}
 end
