@@ -1,6 +1,6 @@
 # BookInfo IT for KOReader
 
-**Development build: v1.4.2-beta.10 — testing only. Stable release: v1.4.1.**
+**Development build: v1.4.2-beta.11 — testing only. Stable release: v1.4.1.**
 
 BookInfo IT is a KOReader plugin for retrieving book, manga and comic metadata, Italian synopses and public ratings. It works with local files and offers optional Bookshelf integration.
 

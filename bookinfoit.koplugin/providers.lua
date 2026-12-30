@@ -390,6 +390,24 @@ end
 -- Edition data is kept separately from the searchable title in the query.
 function M.comicFilename(title)
     local t=trim((title or ""):gsub("_"," "):gsub("%s+"," "))
+    -- Only strip an anchored archive signature on a numbered episode.
+    local base=t:gsub("%s+[Cc]2[Cc]$","")
+    local core,yr,mo,day=base:match("^(.-)%s+[Rr][Cc][Ss]%s+(%d%d%d%d)%s+(%d%d)%s+(%d%d)$")
+    if core then
+        yr,mo,day=tonumber(yr),tonumber(mo),tonumber(day)
+        local leap=yr%4==0 and (yr%100~=0 or yr%400==0)
+        local maxday=({31,leap and 29 or 28,31,30,31,30,31,31,30,31,30,31})[mo]
+        if yr<1900 or yr>2100 or not maxday or day<1 or day>maxday then return title end
+    else
+        core=t:gsub("%s+%[[Aa]%d+%]$",""):gsub("%s+[Cc]2[Cc]$","")
+    end
+    if core~=t then
+        local series,number,episode=M.comicIssue(core)
+        if series and number and (number<1900 or number>2100) and #episode>2 then
+            return series.." # "..number.." | "..episode,
+                "Identità fumetto: suffisso tecnico escluso dalla ricerca, numero e titolo da verificare."
+        end
+    end
     -- Recognize underscore-delimited archive names only with a complete,
     -- known technical suffix. The archive date is not verified editorial data.
     local front,n,episode,y,m,d,marker,credit=(title or ""):match(
@@ -804,7 +822,20 @@ function M.comicsPage(html,title,author,hints)
     end
     local nextcredit=tail:find("%(script%)",last+1)
     local endpage=tail:find("%d+%s+pagine",last+1)
-    if not endpage or (nextcredit and nextcredit<endpage) then return nil,"limite della prima storia non trovato" end
+    if not endpage then return nil,"limite della prima storia non trovato" end
+    -- Accept only adjacent slash-separated script credits, never intervening
+    -- prose, art roles, or a subsequent story with missing pagination.
+    local coauthors={}
+    while nextcredit and nextcredit<endpage do
+        local name=tail:sub(last+1,nextcredit-1):match("^%s*/%s*([^/()%d<>]+)$")
+        name=trim(name or "")
+        if #name<3 or #name>100 or #coauthors>=11 or name:find("[!?:;]") then
+            return nil,"limite della prima storia non trovato"
+        end
+        coauthors[#coauthors+1]=name
+        last=nextcredit+#"(script)"-1
+        nextcredit=tail:find("%(script%)",last+1)
+    end
     local credit_end=last
     for _,role in ipairs({"art","inks","colors","letters","pencils","color","lettering","cover","colours"}) do
         local cursor=last+1
@@ -877,6 +908,25 @@ function M.comicsPage(html,title,author,hints)
             local n=M.clean(label)
             if #n>=3 and #n<=100 and not n:match("%d") then writer=n;break end
         end
+    end
+    if #coauthors>0 then
+        -- Verify all names against distinct linked credits in source order.
+        local ix=0
+        for label,pos in raw:gmatch("<[aA]%s[^>]*>(.-)</[aA]>()") do
+            if M.clean(raw:sub(pos,pos+120)):match("^%(script%)") then
+                local expected=ix==0 and writer or coauthors[ix]
+                if not expected or M.clean(label)~=expected then return nil,"crediti discordanti" end
+                ix=ix+1
+                if ix>#coauthors then break end
+            end
+        end
+        if ix<=#coauthors then return nil,"coautori non verificabili" end
+        if not writer then return nil,"primo sceneggiatore non verificabile" end
+        local names,seen={writer},{[norm(writer)]=true}
+        for _,n in ipairs(coauthors) do
+            if not seen[norm(n)] then names[#names+1]=n;seen[norm(n)]=true end
+        end
+        writer=table.concat(names,", ")
     end
     return {description=desc, opening=nextcredit~=nil, display_title=h, author=writer,edition=edition}
 end
@@ -1143,6 +1193,9 @@ function M.lookup(book,fetch,json)
         -- Verified index entries (series URLs, not pre-filled issue data).
         -- These still require live heading/issue/edition verification.
         local verified={
+            [norm("Dylan Dog")]="https://www.comicsbox.it/serie/DYLANDOG",
+            [norm("Martin Mystère")]="https://www.comicsbox.it/serie/MARTMYST",
+            [norm("Il mondo di Andy Capp")]="https://www.comicsbox.it/serie/ANDYCAP",
             [norm("Nathan Never")]="https://www.comicsbox.it/serie/NATHNEVER",
             [norm("Lupo Alberto (Mensile)")]="https://www.comicsbox.it/serie/LUPOALBMEN",
         }

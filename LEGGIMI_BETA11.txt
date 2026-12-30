@@ -1,0 +1,15 @@
+BookInfo IT 1.4.2 Beta.11 • 30 dicembre 2026
+Pacchetto di prova locale per KOReader. Nessuna pubblicazione automatica.
+
+Chiudi KOReader e salva sul PC una copia del plugin precedente e di koreader/settings.
+Copia solo bookinfoit.koplugin dentro koreader/plugins. Mantieni la cache e le patch esistenti.
+Riavvia KOReader e verifica la dicitura Beta.11 nella finestra Voto e trama (IT).
+
+Collaudo con Wi-Fi attivo
+1. Dylan Dog 480 e Martin Mystère 437. Premi Aggiorna se si riapre la vecchia scheda vuota. Controlla che la trama sia quella della prima storia e che compaiano rispettivamente tre e due sceneggiatori.
+2. Martin Mystère 438. Verifica Carlo Recagno e la data 08/2026.
+3. Andy Capp 002. Con il nome originale, verifica che il titolo cercato escluda RCS, data e c2c. Per il numero 001 la precedente ricerca manuale resta prioritaria. Una scheda manuale già riuscita non costituisce un test automatico.
+4. Nathan Never e Aomanju. Riapri con Wi-Fi disattivato le schede già recuperate. Non svuotare la cache.
+Il voto può restare assente. I limiti dei servizi esterni restano validi. Nessun autore viene inventato.
+Per tornare indietro chiudi KOReader e ripristina la precedente cartella del plugin. Se hai salvato metadati in KOReader restano salvati.
+Verifica locale con texlua dalla cartella bookinfoit.koplugin, eseguendo ciascun file ../tests/*.lua separatamente. Dati di prova sintetici, nessuna verifica su Kindle fisico.

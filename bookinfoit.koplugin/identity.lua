@@ -32,10 +32,10 @@ function M.normalize(file,title,author,xml,P)
             if note then
                 -- Historical Disney archive names contain no episode subtitle.
                 -- Do not use the filename's issue if embedded identity conflicts.
-                if normalized:find("(Disney Italia)",1,true) then
+                if normalized:find("(Disney Italia)",1,true) or note:find("suffisso tecnico escluso",1,true) then
                     local series,issue=P.comicIssue(P.cleanComicTitle(normalized))
                     local xs,xn=trim(xml.series),trim(xml.number)
-                    if (xs~="" and key(xs)~=key(series)) or (xn~="" and (not xn:match("^%d+$") or tonumber(xn)~=issue)) then
+                    if (xs~="" and P.key(xs)~=P.key(series)) or (xn~="" and (not xn:match("^%d+$") or tonumber(xn)~=issue)) then
                         return t,a,"Identità fumetto: nome file e ComicInfo non concordano; mantenuto il titolo dei metadati."
                     end
                 end

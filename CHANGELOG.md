@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.2-beta.11 — Local test build (2026-12-30)
+
+- Verify contiguous linked script credits and preserve first-story boundaries.
+- Normalize numbered filenames with technical RCS dates, c2c or scan tags.
+- Add three verified series paths and exclude error bodies from request reuse.
+
 ## v1.4.2-beta.10 — Development (2026-12-24)
 
 - Normalize explicit date-qualified numbered comic titles, preserve the date as an edition hint, verify the leading editorial date on ComicsBox, reject ambiguous multiple date qualifiers and avoid generic automatic edition substitution.

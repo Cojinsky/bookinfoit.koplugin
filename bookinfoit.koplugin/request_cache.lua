@@ -51,7 +51,7 @@ function M.wrap(raw,shared,force,clock)
         local body,err=raw(url)
         -- Cache successful bodies and stable not-found responses only within
         -- this search. Never cache HTTP limits, errors, or anti-bot pages.
-        local valid=type(body)=="string" and #body>0
+        local valid=not err and type(body)=="string" and #body>0
             and not body:find("anomaly-modal",1,true)
             and not body:find("anomaly.js",1,true)
             and not body:find("cf-chl-",1,true)
